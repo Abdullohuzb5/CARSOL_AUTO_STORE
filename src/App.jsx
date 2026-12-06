@@ -1,0 +1,1423 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import AccountModal from "./components/AccountModal.jsx";
+import AdminPanel from "./components/AdminPanel.jsx";
+import CartModal from "./components/CartModal.jsx";
+import Modal from "./components/Modal.jsx";
+import ProductCard from "./components/ProductCard.jsx";
+import {
+  createProductCode,
+  createProductId,
+  DEFAULT_PRODUCTS,
+  formatMoney,
+  hashPassword,
+  isAvailable,
+  normalizeProducts,
+  readStoredValue,
+  STORAGE_KEYS,
+  writeStoredValue,
+} from "./storage.js";
+
+const EMPTY_SETTINGS = {
+  phone: "",
+  tg: "",
+  wa: "",
+  ig: "",
+  addr: "",
+  hours: "",
+  maps: "",
+  slogan: "",
+  heroText: "",
+};
+
+const ADMIN_ACCOUNT = {
+  name: "abdulloh",
+  phone: "903277150",
+  password: "abdulloh200111",
+};
+
+function loadInitialState() {
+  const errors = [];
+  const load = (key, fallback) => {
+    const result = readStoredValue(key, fallback);
+    if (result.error) errors.push(result.error);
+    return result;
+  };
+
+  const savedProducts = load(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
+  const productValue = Array.isArray(savedProducts.value)
+    ? savedProducts.value
+    : DEFAULT_PRODUCTS;
+  const savedCart = load(STORAGE_KEYS.cart, {});
+  const cartValue = {};
+  if (savedCart.value && typeof savedCart.value === "object") {
+    Object.entries(savedCart.value).forEach(([id, entry]) => {
+      if (typeof entry === "number") {
+        cartValue[id] = { qty: Math.max(0, entry), name: "", price: 0 };
+      } else if (entry && typeof entry === "object") {
+        cartValue[id] = {
+          qty: Math.max(0, Number(entry.qty ?? entry.q) || 0),
+          name: String(entry.name || entry.n || ""),
+          price: Math.max(0, Number(entry.price ?? entry.p) || 0),
+        };
+      }
+    });
+  }
+
+  const savedUsers = load(STORAGE_KEYS.users, []);
+  const savedOrders = load(STORAGE_KEYS.orders, []);
+  const savedUser = load(STORAGE_KEYS.currentUser, null);
+  const savedSettings = load(STORAGE_KEYS.settings, EMPTY_SETTINGS);
+  const savedTheme = load(STORAGE_KEYS.theme, "");
+  const savedProfile =
+    savedUser.value && typeof savedUser.value === "object"
+      ? savedUser.value
+      : null;
+  const savedUserList = Array.isArray(savedUsers.value)
+    ? savedUsers.value.filter(
+        (user) => user && typeof user === "object"
+      )
+    : [];
+  const normalizedUsers = [];
+  savedUserList.forEach((user) => {
+    normalizedUsers.push({
+      ...user,
+      id: user.id || createProductId(normalizedUsers),
+      name: user.name || user.n || "Mijoz",
+      email: String(user.email || "").toLowerCase(),
+      phone: String(user.phone || user.p || ""),
+      address: user.address || user.a || "",
+      role: user.role === "admin" ? "admin" : "user",
+    });
+  });
+  const fixedAdminIndex = normalizedUsers.findIndex(
+    (user) =>
+      String(user.name || "").trim().toLowerCase() === ADMIN_ACCOUNT.name &&
+      (
+        String(user.phone || "").replace(/\D/g, "") === ADMIN_ACCOUNT.phone ||
+        String(user.phone || "").replace(/\D/g, "") === "908110683"
+      )
+  );
+  if (fixedAdminIndex >= 0) {
+    normalizedUsers[fixedAdminIndex] = {
+      ...normalizedUsers[fixedAdminIndex],
+      phone: ADMIN_ACCOUNT.phone,
+      role: "admin",
+    };
+  } else {
+    normalizedUsers.unshift({
+      id: "admin-abdulloh",
+      name: ADMIN_ACCOUNT.name,
+      email: "",
+      phone: ADMIN_ACCOUNT.phone,
+      address: "",
+      password: ADMIN_ACCOUNT.password,
+      role: "admin",
+    });
+  }
+
+  return {
+    products: normalizeProducts(productValue),
+    seedProducts:
+      savedProducts.missing || !Array.isArray(savedProducts.value),
+    cart: cartValue,
+    users: normalizedUsers,
+    orders: Array.isArray(savedOrders.value) ? savedOrders.value : [],
+    currentUser: savedProfile
+      ? {
+          ...savedProfile,
+          name: savedProfile.name || savedProfile.n || "Mijoz",
+          email: savedProfile.email || "",
+          phone: savedProfile.phone || savedProfile.p || "",
+          address: savedProfile.address || savedProfile.a || "",
+        }
+      : null,
+    settings: {
+      ...EMPTY_SETTINGS,
+      ...(savedSettings.value && typeof savedSettings.value === "object"
+        ? savedSettings.value
+        : {}),
+    },
+    theme:
+      savedTheme.value === "dark" || savedTheme.value === "light"
+        ? savedTheme.value
+        : "",
+    errors,
+  };
+}
+
+function uniqueOrderNumber(orders) {
+  const existing = new Set(orders.map((order) => order.no));
+  let number;
+  do {
+    number = `CA-${Date.now().toString().slice(-7)}-${Math.random()
+      .toString(36)
+      .slice(2, 5)
+      .toUpperCase()}`;
+  } while (existing.has(number));
+  return number;
+}
+
+function orderMessage(order) {
+  const lines = order.items.map(
+    (item, index) =>
+      `${index + 1}. ${item.name} × ${item.qty}${
+        item.price > 0 ? ` — ${formatMoney(item.price * item.qty)}` : ""
+      }`
+  );
+  return [
+    `Assalomu alaykum! CARSOL AUTO buyurtmasi ${order.no}:`,
+    "",
+    ...lines,
+    order.total > 0 ? `\nJami: ${formatMoney(order.total)}` : "",
+    `Ism: ${order.name}`,
+    `Tel: ${order.phone}`,
+    order.address ? `Manzil: ${order.address}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export default function App() {
+  const [initial] = useState(loadInitialState);
+  const [products, setProducts] = useState(initial.products);
+  const [cart, setCart] = useState(initial.cart);
+  const [users, setUsers] = useState(initial.users);
+  const [orders, setOrders] = useState(initial.orders);
+  const [currentUser, setCurrentUser] = useState(initial.currentUser);
+  const [settings, setSettings] = useState(initial.settings);
+  const [theme, setTheme] = useState(initial.theme);
+  const [notice, setNotice] = useState(
+    initial.errors.length
+      ? `LocalStorage ma’lumotini o‘qib bo‘lmadi: ${initial.errors[0]}`
+      : ""
+  );
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [cartOpen, setCartOpen] = useState(
+    () => window.location.hash === "#cart"
+  );
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(
+    () => window.location.hash === "#admin"
+  );
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [adminTab, setAdminTab] = useState("dash");
+  const [draft, setDraft] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [orderForm, setOrderForm] = useState({
+    name: "",
+    phone: "",
+    address: "",
+  });
+  const orderCountRef = useRef(initial.orders.length);
+  const catalogChannelRef = useRef(null);
+
+  useEffect(() => {
+    if (theme) document.documentElement.dataset.theme = theme;
+    else document.documentElement.removeAttribute("data-theme");
+    if (theme) {
+      const result = writeStoredValue(STORAGE_KEYS.theme, theme);
+      if (!result.ok) setNotice(`Mavzu saqlanmadi: ${result.error}`);
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    if (!initial.seedProducts) return;
+    const result = writeStoredValue(STORAGE_KEYS.products, products);
+    if (!result.ok)
+      setNotice(`Namunaviy katalog saqlanmadi: ${result.error}`);
+  }, [initial]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    const closeOnEscape = (event) => {
+      if (event.key !== "Escape") return;
+      setCartOpen(false);
+      setAccountOpen(false);
+      setAdminOpen(false);
+      setSelectedProduct(null);
+      setCartOpen(false);
+      if (window.location.hash === "#cart") {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      if (window.location.hash === "#admin") {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, []);
+
+  useEffect(() => {
+    const syncAdminRoute = () => {
+      setAdminOpen(window.location.hash === "#admin");
+      setCartOpen(window.location.hash === "#cart");
+    };
+    window.addEventListener("hashchange", syncAdminRoute);
+    return () => window.removeEventListener("hashchange", syncAdminRoute);
+  }, []);
+
+  useEffect(() => {
+    const syncStoredData = (event) => {
+      if (!event.key) return;
+      let value = null;
+      try {
+        value = event.newValue ? JSON.parse(event.newValue) : null;
+      } catch {
+        return;
+      }
+
+      if (event.key === STORAGE_KEYS.orders && Array.isArray(value)) {
+        if (value.length > orderCountRef.current) {
+          setNotice(`Yangi buyurtma keldi: ${value.length - orderCountRef.current} ta`);
+        }
+        orderCountRef.current = value.length;
+        setOrders(value);
+      } else if (event.key === STORAGE_KEYS.products && Array.isArray(value)) {
+        setProducts(normalizeProducts(value));
+      } else if (event.key === STORAGE_KEYS.users && Array.isArray(value)) {
+        setUsers(value.filter((user) => user && typeof user === "object"));
+      } else if (event.key === STORAGE_KEYS.settings && value) {
+        setSettings({ ...EMPTY_SETTINGS, ...value });
+      } else if (event.key === STORAGE_KEYS.currentUser) {
+        setCurrentUser(value);
+      }
+    };
+    window.addEventListener("storage", syncStoredData);
+    return () => window.removeEventListener("storage", syncStoredData);
+  }, []);
+
+  useEffect(() => {
+    if (!("BroadcastChannel" in window)) return undefined;
+
+    const channel = new BroadcastChannel("carsol-store-sync");
+    catalogChannelRef.current = channel;
+    channel.onmessage = (event) => {
+      const message = event.data;
+      if (!message || typeof message !== "object") return;
+
+      if (message.type === "products" && Array.isArray(message.value)) {
+        setProducts(normalizeProducts(message.value));
+        writeStoredValue(STORAGE_KEYS.products, message.value);
+      } else if (message.type === "orders" && Array.isArray(message.value)) {
+        setOrders(message.value);
+      } else if (message.type === "settings" && message.value) {
+        setSettings({ ...EMPTY_SETTINGS, ...message.value });
+      } else if (message.type === "users" && Array.isArray(message.value)) {
+        setUsers(message.value.filter((user) => user && typeof user === "object"));
+      }
+    };
+
+    const syncOnFocus = () => {
+      const savedProducts = readStoredValue(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
+      if (Array.isArray(savedProducts.value)) {
+        setProducts(normalizeProducts(savedProducts.value));
+      }
+      const savedOrders = readStoredValue(STORAGE_KEYS.orders, []);
+      if (Array.isArray(savedOrders.value)) {
+        setOrders(savedOrders.value);
+      }
+    };
+    window.addEventListener("focus", syncOnFocus);
+
+    return () => {
+      window.removeEventListener("focus", syncOnFocus);
+      channel.close();
+      catalogChannelRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    orderCountRef.current = orders.length;
+  }, [orders]);
+
+  useEffect(() => {
+    if (window.location.hash === "#admin" && currentUser?.role !== "admin") {
+      window.history.replaceState(null, "", window.location.pathname);
+      setAdminOpen(false);
+      setNotice("Admin panel uchun admin hisobiga kiring.");
+    }
+  }, [currentUser]);
+
+  function persist(key, value, failureLabel = "Ma’lumot saqlanmadi") {
+    const result = writeStoredValue(key, value);
+    if (!result.ok) {
+      setNotice(`${failureLabel}: ${result.error}`);
+      return false;
+    }
+    return true;
+  }
+
+  function saveProducts(nextProducts, successMessage) {
+    if (!persist(STORAGE_KEYS.products, nextProducts, "Katalog saqlanmadi"))
+      return false;
+    setProducts(nextProducts);
+    catalogChannelRef.current?.postMessage({
+      type: "products",
+      value: nextProducts,
+    });
+    if (successMessage) setNotice(successMessage);
+    return true;
+  }
+
+  function saveCart(nextCart) {
+    if (!persist(STORAGE_KEYS.cart, nextCart, "Savatcha saqlanmadi"))
+      return false;
+    setCart(nextCart);
+    return true;
+  }
+
+  const cartItems = useMemo(
+    () =>
+      Object.entries(cart)
+        .filter(([, entry]) => entry.qty > 0)
+        .map(([id, entry]) => {
+          const product = products.find((item) => item.id === id);
+          return {
+            id,
+            name: product?.name || entry.name || "Mahsulot",
+            price: product ? Number(product.price) || 0 : entry.price,
+            qty: entry.qty,
+          };
+        }),
+    [cart, products]
+  );
+
+  const visibleProducts = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    return products.filter((product) => {
+      const matchesCategory = filter === "all" || product.cat === filter;
+      const matchesQuery =
+        !needle ||
+        `${product.name} ${product.desc} ${product.code}`
+          .toLocaleLowerCase()
+          .includes(needle);
+      return matchesCategory && matchesQuery;
+    });
+  }, [filter, products, query]);
+
+  function addToCart(product) {
+    if (!isAvailable(product)) {
+      setNotice("Mahsulot hozir mavjud emas.");
+      return;
+    }
+    const currentQuantity = cart[product.id]?.qty || 0;
+    if (currentQuantity >= product.qty) {
+      setNotice("Omborda bundan ko‘p mahsulot yo‘q.");
+      return;
+    }
+    const next = {
+      ...cart,
+      [product.id]: {
+        qty: currentQuantity + 1,
+        name: product.name,
+        price: product.price,
+      },
+    };
+    if (saveCart(next)) setNotice(`${product.name} savatchaga qo‘shildi ✓`);
+  }
+
+  function changeCartQuantity(id, delta) {
+    const current = cart[id];
+    if (!current) return;
+    const product = products.find((item) => item.id === id);
+    const nextQuantity = current.qty + delta;
+    if (delta > 0 && product && nextQuantity > product.qty) {
+      setNotice("Omborda bundan ko‘p mahsulot yo‘q.");
+      return;
+    }
+    const next = { ...cart };
+    if (nextQuantity <= 0) delete next[id];
+    else next[id] = { ...current, qty: nextQuantity };
+    saveCart(next);
+  }
+
+  function openCart() {
+    setOrderForm({
+      name: currentUser?.name || "",
+      phone: currentUser?.phone || "",
+      address: currentUser?.address || "",
+    });
+    window.location.hash = "cart";
+    setCartOpen(true);
+  }
+
+  function changeOrderForm(key, value) {
+    setOrderForm((previous) => ({ ...previous, [key]: value }));
+  }
+
+  function handleOrderSubmit(event) {
+    event.preventDefault();
+    if (!cartItems.length) {
+      setNotice("Savatcha hozircha bo‘sh.");
+      return;
+    }
+    const name = orderForm.name.trim();
+    const phone = orderForm.phone.trim();
+    if (name.length < 2 || phone.replace(/\D/g, "").length < 7) {
+      setNotice("Ism va to‘g‘ri telefon raqamini kiriting.");
+      return;
+    }
+
+    const order = {
+      id: createProductId(orders),
+      no: uniqueOrderNumber(orders),
+      items: cartItems.map((item) => ({ ...item })),
+      total: cartItems.reduce(
+        (sum, item) => sum + item.price * item.qty,
+        0
+      ),
+      name,
+      phone,
+      address: orderForm.address.trim(),
+      status: "Yangi",
+      ts: Date.now(),
+    };
+    const nextOrders = [...orders, order];
+    if (!persist(STORAGE_KEYS.orders, nextOrders, "Buyurtma saqlanmadi"))
+      return;
+    setOrders(nextOrders);
+    let cartCleared = saveCart({});
+    if (!cartCleared) {
+      try {
+        window.localStorage.removeItem(STORAGE_KEYS.cart);
+        setCart({});
+        cartCleared = true;
+      } catch {
+        setCart({});
+      }
+    }
+
+    const text = encodeURIComponent(orderMessage(order));
+    const submitter = event.nativeEvent.submitter;
+    const kind = submitter?.dataset.orderKind || "wa";
+    const waPhone = String(settings.wa || settings.phone || "").replace(
+      /\D/g,
+      ""
+    );
+    const telegram = String(settings.tg || "").replace(/^@/, "");
+    const url =
+      kind === "wa"
+        ? `https://wa.me/${waPhone}?text=${text}`
+        : telegram
+        ? `https://t.me/${encodeURIComponent(telegram)}?text=${text}`
+        : `https://t.me/share/url?url=%20&text=${text}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+    setCartOpen(false);
+    setNotice(
+      cartCleared
+        ? `Buyurtma ${order.no} saqlandi ✓`
+        : `Buyurtma ${order.no} saqlandi, lekin savatchani localStorage’dan tozalab bo‘lmadi.`
+    );
+  }
+
+  function openAdmin() {
+    if (currentUser?.role !== "admin") {
+      setNotice("Admin panel uchun admin hisobiga kiring.");
+      return;
+    }
+    setAdminTab("dash");
+    window.location.hash = "admin";
+    setAdminOpen(true);
+  }
+
+  function startProductDraft() {
+    if (!products.length) {
+      setNotice("Nusxa olish uchun katalogda mahsulot bo‘lishi kerak.");
+      return;
+    }
+    const source = products[0];
+    const id = createProductId(products);
+    const code = createProductCode(products);
+    setDraft({
+      ...JSON.parse(JSON.stringify(source)),
+      id,
+      code,
+      name: `${source.name} (nusxa)`,
+      ts: Date.now(),
+    });
+    setEditingId(null);
+    setAdminTab("prods");
+  }
+
+  function editProduct(product) {
+    setDraft(JSON.parse(JSON.stringify(product)));
+    setEditingId(product.id);
+  }
+
+  function changeDraft(key, value) {
+    setDraft((previous) => (previous ? { ...previous, [key]: value } : previous));
+  }
+
+  function setDraftImage(file) {
+    if (!file.type.startsWith("image/")) {
+      setNotice("Rasm faylini tanlang.");
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setNotice("Rasm 1 MB’dan kichik bo‘lishi kerak.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string")
+        setDraft((previous) =>
+          previous ? { ...previous, img: reader.result } : previous
+        );
+    };
+    reader.onerror = () => setNotice("Rasmni o‘qib bo‘lmadi.");
+    reader.readAsDataURL(file);
+  }
+
+  function cancelProductDraft() {
+    setDraft(null);
+    setEditingId(null);
+    setNotice("O‘zgarishlar bekor qilindi.");
+  }
+
+  function saveProductDraft() {
+    if (!draft) return;
+    const name = draft.name.trim();
+    const code = draft.code.trim().toUpperCase();
+    if (!name) {
+      setNotice("Mahsulot nomini kiriting.");
+      return;
+    }
+    if (!code) {
+      setNotice("Mahsulot kodini kiriting.");
+      return;
+    }
+    const duplicateCode = products.some(
+      (product) =>
+        product.id !== editingId && product.code.toLowerCase() === code.toLowerCase()
+    );
+    if (duplicateCode) {
+      setNotice("Bu mahsulot kodi avval ishlatilgan. Boshqa kod kiriting.");
+      return;
+    }
+
+    const savedProduct = {
+      ...draft,
+      name,
+      code,
+      cat: draft.cat === "paint" ? "paint" : "care",
+      price: Math.max(0, Number(draft.price) || 0),
+      oldPrice: Math.max(0, Number(draft.oldPrice) || 0),
+      qty: Math.max(0, Number(draft.qty) || 0),
+      stock: Boolean(draft.stock),
+      desc: draft.desc.trim(),
+      emoji: draft.emoji.trim() || "📦",
+      ts: Date.now(),
+    };
+    const nextProducts = editingId
+      ? products.map((product) =>
+          product.id === editingId ? savedProduct : product
+        )
+      : [savedProduct, ...products];
+    if (
+      saveProducts(
+        nextProducts,
+        editingId ? "Mahsulot yangilandi ✓" : "Yangi mahsulot katalogga qo‘shildi ✓"
+      )
+    ) {
+      setDraft(null);
+      setEditingId(null);
+    }
+  }
+
+  function deleteProduct(id) {
+    const product = products.find((item) => item.id === id);
+    if (!product || !window.confirm(`“${product.name}” mahsuloti o‘chirilsinmi?`))
+      return;
+    const nextProducts = products.filter((item) => item.id !== id);
+    saveProducts(nextProducts, "Mahsulot katalogdan o‘chirildi.");
+    if (editingId === id) {
+      setDraft(null);
+      setEditingId(null);
+    }
+  }
+
+  function changeOrderStatus(id, status) {
+    if (status === "Bekor qilindi") {
+      const order = orders.find((item) => item.id === id);
+      if (!order || !window.confirm(`${order.no} zakazi bekor qilinib, ro‘yxatdan o‘chirilsinmi?`))
+        return;
+      const nextOrders = orders.filter((item) => item.id !== id);
+      if (persist(STORAGE_KEYS.orders, nextOrders, "Zakaz bekor qilinmadi")) {
+        setOrders(nextOrders);
+        setNotice("Zakaz bekor qilindi va admin paneldan o‘chirildi.");
+      }
+      return;
+    }
+    const nextOrders = orders.map((order) =>
+      order.id === id ? { ...order, status } : order
+    );
+    if (persist(STORAGE_KEYS.orders, nextOrders, "Buyurtma holati saqlanmadi")) {
+      setOrders(nextOrders);
+      setNotice(`Buyurtma holati: ${status}`);
+    }
+  }
+
+  function deleteOrder(id) {
+    const order = orders.find((item) => item.id === id);
+    if (!order || !window.confirm(`${order.no} buyurtmasi o‘chirilsinmi?`))
+      return;
+    const nextOrders = orders.filter((item) => item.id !== id);
+    if (persist(STORAGE_KEYS.orders, nextOrders, "Buyurtma o‘chirilmadi")) {
+      setOrders(nextOrders);
+      setNotice("Buyurtma o‘chirildi.");
+    }
+  }
+
+  function adjustStock(id, difference) {
+    if (!Number.isFinite(difference) || difference === 0) return;
+    const nextProducts = products.map((product) =>
+      product.id === id
+        ? { ...product, qty: Math.max(0, product.qty + difference) }
+        : product
+    );
+    saveProducts(nextProducts, "Ombor yangilandi ✓");
+  }
+
+  function saveSettings(nextSettings) {
+    const updated = { ...EMPTY_SETTINGS, ...nextSettings };
+    if (persist(STORAGE_KEYS.settings, updated, "Sozlamalar saqlanmadi")) {
+      setSettings(updated);
+      setNotice("Sozlamalar saqlandi ✓");
+    }
+  }
+
+  async function register(form) {
+    const name = form.name.trim();
+    const phone = form.phone.trim();
+    if (name.length < 2) {
+      setNotice("Ismingizni kiriting.");
+      return;
+    }
+    if (phone.replace(/\D/g, "").length < 7) {
+      setNotice("Telefon raqamini tekshiring.");
+      return;
+    }
+    if (form.password.length < 6) {
+      setNotice("Parol kamida 6 belgidan iborat bo‘lishi kerak.");
+      return;
+    }
+    const phoneDigits = phone.replace(/\D/g, "");
+    const isFixedAdmin =
+      name.toLowerCase() === ADMIN_ACCOUNT.name &&
+      phoneDigits === ADMIN_ACCOUNT.phone &&
+      form.password === ADMIN_ACCOUNT.password;
+    if (
+      users.some(
+        (user) =>
+          user.phone?.replace(/\D/g, "") === phoneDigits &&
+          String(user.name || "").trim().toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      if (isFixedAdmin) {
+        setNotice("Admin hisobiga kirish oynasidan kiring.");
+      } else {
+        setNotice("Bu ism va telefon bilan hisob avval yaratilgan.");
+      }
+      return;
+    }
+
+    try {
+      const user = {
+        id: createProductId(users),
+        name,
+        email: "",
+        phone,
+        address: "",
+        passwordHash: await hashPassword(form.password),
+        role: isFixedAdmin ? "admin" : "user",
+      };
+      const nextUsers = [...users, user];
+      if (!persist(STORAGE_KEYS.users, nextUsers, "Hisob saqlanmadi")) return;
+      setUsers(nextUsers);
+      const session = {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        address: user.address,
+        role: user.role,
+      };
+      if (!persist(STORAGE_KEYS.currentUser, session, "Seans saqlanmadi"))
+        return;
+      setCurrentUser(session);
+      setAccountOpen(false);
+      setNotice(
+        user.role === "admin"
+          ? "Hisob yaratildi. Siz ushbu brauzer adminisiz ✓"
+          : "Hisob yaratildi ✓"
+      );
+    } catch (error) {
+      setNotice(
+        `Hisob yaratilmadi: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
+  async function login(form) {
+    const name = (form.name || "").trim();
+    const phone = (form.phone || "").replace(/\D/g, "");
+    if (name.length < 2 || phone.length < 7) {
+      setNotice("Ism va telefon raqamini kiriting.");
+      return;
+    }
+    const isFixedAdmin =
+      name.toLowerCase() === ADMIN_ACCOUNT.name &&
+      phone === ADMIN_ACCOUNT.phone &&
+      form.password === ADMIN_ACCOUNT.password;
+    if (isFixedAdmin) {
+      let admin = users.find(
+        (item) =>
+          String(item.name || "").trim().toLowerCase() === ADMIN_ACCOUNT.name &&
+          String(item.phone || "").replace(/\D/g, "") === ADMIN_ACCOUNT.phone
+      );
+      if (!admin) {
+        admin = {
+          id: "admin-abdulloh",
+          name: ADMIN_ACCOUNT.name,
+          email: "",
+          phone: ADMIN_ACCOUNT.phone,
+          address: "",
+          password: ADMIN_ACCOUNT.password,
+          role: "admin",
+        };
+        const nextUsers = [admin, ...users];
+        if (!persist(STORAGE_KEYS.users, nextUsers, "Admin hisob saqlanmadi")) return;
+        setUsers(nextUsers);
+      }
+      const session = {
+        id: admin.id,
+        name: admin.name,
+        email: "",
+        phone: admin.phone,
+        address: "",
+        role: "admin",
+      };
+      if (!persist(STORAGE_KEYS.currentUser, session, "Seans saqlanmadi")) return;
+      setCurrentUser(session);
+      setAccountOpen(false);
+      setNotice("Admin panelga muvaffaqiyatli kirdingiz ✓");
+      return;
+    }
+    const user = users.find(
+      (item) =>
+        String(item.name || "").trim().toLowerCase() === name.toLowerCase() &&
+        String(item.phone || "").replace(/\D/g, "") === phone
+    );
+    if (!user) {
+      setNotice("Ism, telefon yoki parol noto‘g‘ri.");
+      return;
+    }
+    let matches = user.password === form.password;
+    if (!matches && user.passwordHash) {
+      try {
+        matches = (await hashPassword(form.password)) === user.passwordHash;
+      } catch (error) {
+        setNotice(
+          `Kirish bajarilmadi: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+        return;
+      }
+    }
+    if (!matches) {
+      setNotice("Ism, telefon yoki parol noto‘g‘ri.");
+      return;
+    }
+    const session = {
+      id: user.id,
+      name: user.name || user.n || "Mijoz",
+      email: user.email || "",
+      phone: user.phone || user.p || "",
+      address: user.address || user.a || "",
+      role: user.role === "admin" ? "admin" : "user",
+    };
+    if (!persist(STORAGE_KEYS.currentUser, session, "Seans saqlanmadi")) return;
+    setCurrentUser(session);
+    setAccountOpen(false);
+    setNotice("Muvaffaqiyatli kirdingiz ✓");
+  }
+
+  function signOut() {
+    if (!persist(STORAGE_KEYS.currentUser, null, "Hisobdan chiqib bo‘lmadi"))
+      return;
+    setCurrentUser(null);
+    setAccountOpen(false);
+    setNotice("Hisobdan chiqdingiz.");
+  }
+
+  function promoteUser(id) {
+    if (currentUser?.role !== "admin") return;
+    const nextUsers = users.map((user) =>
+      user.id === id ? { ...user, role: "admin" } : user
+    );
+    if (persist(STORAGE_KEYS.users, nextUsers, "Admin huquqi saqlanmadi")) {
+      setUsers(nextUsers);
+      setNotice("Foydalanuvchiga admin huquqi berildi ✓");
+    }
+  }
+
+  async function createAdmin(form) {
+    if (currentUser?.role !== "admin") return;
+    const name = form.name.trim();
+    const phone = form.phone.trim();
+    if (name.length < 2 || phone.replace(/\D/g, "").length < 7) {
+      setNotice("Admin ismi va to‘g‘ri telefon raqamini kiriting.");
+      return;
+    }
+    if (form.password.length < 6) {
+      setNotice("Admin paroli kamida 6 belgidan iborat bo‘lsin.");
+      return;
+    }
+    const phoneDigits = phone.replace(/\D/g, "");
+    if (
+      users.some(
+        (user) =>
+          String(user.name || "").trim().toLowerCase() === name.toLowerCase() &&
+          String(user.phone || "").replace(/\D/g, "") === phoneDigits
+      )
+    ) {
+      setNotice("Bu ism va telefon bilan hisob mavjud.");
+      return;
+    }
+    try {
+      const admin = {
+        id: createProductId(users),
+        name,
+        email: "",
+        phone,
+        address: "",
+        passwordHash: await hashPassword(form.password),
+        role: "admin",
+      };
+      const nextUsers = [...users, admin];
+      if (!persist(STORAGE_KEYS.users, nextUsers, "Yangi admin saqlanmadi")) return;
+      setUsers(nextUsers);
+      setNotice("Yangi admin hisob yaratildi ✓");
+    } catch (error) {
+      setNotice(
+        `Admin hisob yaratilmadi: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
+  function exportOrders() {
+    const rows = [
+      ["Raqam", "Sana", "Mijoz", "Telefon", "Manzil", "Mahsulotlar", "Summa", "Holat"],
+      ...orders.map((order) => [
+        order.no,
+        new Date(order.ts).toLocaleString("ru-RU"),
+        order.name,
+        order.phone,
+        order.address,
+        order.items.map((item) => `${item.name} x${item.qty}`).join("; "),
+        order.total,
+        order.status,
+      ]),
+    ];
+    const csv = `\ufeff${rows
+      .map((row) =>
+        row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")
+      )
+      .join("\n")}`;
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" })
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "carsol-hisobot.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const cartCount = cartItems.reduce((sum, item) => sum + item.qty, 0);
+  const newOrderCount = orders.filter(
+    (order) => (order.status || "Yangi") === "Yangi"
+  ).length;
+  const phoneDigits = String(settings.phone || "").replace(/\D/g, "");
+  const mapUrl = /^https:\/\/\S+$/i.test(settings.maps || "")
+    ? settings.maps
+    : "https://maps.google.com/?q=Sergeli+avto+bozor+Toshkent";
+  const instagram = String(settings.ig || "").replace(/^@/, "");
+  const telegram = String(settings.tg || "").replace(/^@/, "");
+
+  if (cartOpen) {
+    return (
+      <CartModal
+        open
+        onClose={() => {
+          window.history.replaceState(null, "", window.location.pathname);
+          setCartOpen(false);
+        }}
+        items={cartItems}
+        orderForm={orderForm}
+        onFormChange={changeOrderForm}
+        onQuantityChange={changeCartQuantity}
+        onSubmit={handleOrderSubmit}
+      />
+    );
+  }
+
+  if (adminOpen) {
+    if (currentUser?.role !== "admin") {
+      // Keep the public site visible; the hash is cleared by the close effect below.
+    } else {
+      return (
+        <div className="admin-route">
+          <AdminPanel
+            open
+            onClose={() => {
+              window.history.replaceState(null, "", window.location.pathname);
+              setAdminOpen(false);
+            }}
+            tab={adminTab}
+            onTabChange={setAdminTab}
+            products={products}
+            orders={orders}
+            users={users}
+            settings={settings}
+            draft={draft}
+            editing={Boolean(editingId)}
+            onAddProduct={startProductDraft}
+            onEditProduct={editProduct}
+            onDeleteProduct={deleteProduct}
+            onDraftChange={changeDraft}
+            onImage={setDraftImage}
+            onSaveProduct={saveProductDraft}
+            onCancelProduct={cancelProductDraft}
+            onOrderStatus={changeOrderStatus}
+            onDeleteOrder={deleteOrder}
+            onStockAdjust={adjustStock}
+            onSaveSettings={saveSettings}
+            onExport={exportOrders}
+            onPromoteUser={promoteUser}
+            onCreateAdmin={createAdmin}
+            theme={theme}
+            onThemeToggle={() =>
+              setTheme((previous) => {
+                const isDark = previous
+                  ? previous === "dark"
+                  : window.matchMedia("(prefers-color-scheme: dark)").matches;
+                return isDark ? "light" : "dark";
+              })
+            }
+          />
+        </div>
+      );
+    }
+  }
+
+  return (
+    <>
+      <header>
+        <div className="container nav">
+          <a className="logo" href="#">
+            CARSOL<span>.</span>AUTO
+          </a>
+          <nav aria-label="Asosiy menyu">
+            <a href="#">Bosh sahifa</a>
+            <a href="#categories">Kategoriyalar</a>
+            <a href="#products">Mahsulotlar</a>
+            <a href="#contact">Aloqa</a>
+          </nav>
+          <div className="hact">
+            <button
+              className="ib account-button"
+              type="button"
+              onClick={() => setAccountOpen(true)}
+            >
+              👤 {currentUser ? currentUser.name.split(" ")[0] : "Kirish"}
+            </button>
+            {currentUser?.role === "admin" && (
+              <button
+                className="ib"
+                type="button"
+                onClick={openAdmin}
+                aria-label="Admin panel"
+              >
+                ⚙️ Admin
+                {newOrderCount > 0 && (
+                  <span
+                    className="admin-order-badge"
+                    aria-label={`${newOrderCount} ta yangi buyurtma`}
+                  >
+                    {newOrderCount}
+                  </span>
+                )}
+              </button>
+            )}
+            <button
+              className="ib"
+              id="themeBtn"
+              type="button"
+              aria-label="Rang mavzusini almashtirish"
+              onClick={() =>
+                setTheme((previous) => {
+                  const isDark = previous
+                    ? previous === "dark"
+                    : window.matchMedia("(prefers-color-scheme: dark)").matches;
+                  return isDark ? "light" : "dark";
+                })
+              }
+            >
+              🌓
+            </button>
+            <button
+              className="ib gold"
+              id="cartBtn"
+              type="button"
+              onClick={openCart}
+            >
+              🛒 <span id="count">{cartCount}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero">
+          <div className="container">
+            <div>
+              <div className="tag">PREMIUM AUTO STORE</div>
+              <h1>
+                AVTO DUNYOSIDA{" "}
+                <span>{settings.slogan || "SIFAT MUHIM."}</span>
+              </h1>
+              <p>
+                {settings.heroText ||
+                  "Avtokosmetika, avtokraska va avtomobil parvarishi mahsulotlari. Barcha kerakli mahsulotlar bir joyda — Sergeli avto bozorda."}
+              </p>
+              <a href="#products" className="btn">
+                Katalogni ko‘rish →
+              </a>
+            </div>
+            <svg
+              className="car"
+              viewBox="0 0 400 170"
+              fill="none"
+              stroke="#d6ad62"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 120h30M350 120h30M50 120c0-30 10-40 40-46l50-30c10-6 22-8 34-8h60c18 0 30 6 42 18l36 30c20 4 38 10 38 36" />
+              <path d="M140 44l-18 32M200 36v40M130 76h200" />
+              <circle cx="110" cy="124" r="26" />
+              <circle cx="110" cy="124" r="10" />
+              <circle cx="300" cy="124" r="26" />
+              <circle cx="300" cy="124" r="10" />
+              <path d="M20 150h360" strokeDasharray="4 10" opacity=".4" />
+            </svg>
+          </div>
+        </section>
+
+        <div className="stats">
+          <div className="stat">
+            <b>🧴</b>
+            <small>Avtokosmetika</small>
+          </div>
+          <div className="stat">
+            <b>🎨</b>
+            <small>Avtokraska</small>
+          </div>
+          <div className="stat">
+            <b>🚛</b>
+            <small>Yetkazib berish</small>
+          </div>
+          <div className="stat">
+            <b>📍</b>
+            <small>Sergeli, D-12</small>
+          </div>
+        </div>
+
+        <section id="categories">
+          <div className="container">
+            <div className="st">
+              <small>KATEGORIYALAR</small>
+              <h2>Bizning mahsulotlar</h2>
+              <p>Avtomobilingiz uchun kerakli mahsulotlarni tanlang.</p>
+            </div>
+            <div className="cats">
+              <a
+                className="cat"
+                href="#products"
+                onClick={() => setFilter("care")}
+              >
+                <span className="big">🧴</span>
+                <div>
+                  <h3>Avtokosmetika</h3>
+                  <p>Parvarish va tozalash mahsulotlari →</p>
+                </div>
+              </a>
+              <a
+                className="cat"
+                href="#products"
+                onClick={() => setFilter("paint")}
+              >
+                <span className="big">🎨</span>
+                <div>
+                  <h3>Avtokraska</h3>
+                  <p>Bo‘yoq va boshqa materiallar →</p>
+                </div>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section id="products" style={{ paddingTop: 0 }}>
+          <div className="container">
+            <div className="st">
+              <small>DO‘KON</small>
+              <h2>Ommabop mahsulotlar</h2>
+              <p>Mahsulotlarni qidiring yoki kategoriya bo‘yicha tanlang.</p>
+            </div>
+            <div className="bar">
+              <div className="sb">
+                <span>⌕</span>
+                <input
+                  type="search"
+                  id="q"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Mahsulot nomini qidiring..."
+                  aria-label="Mahsulotlarni qidirish"
+                />
+              </div>
+              <div className="fl">
+                {[
+                  ["all", "Hammasi"],
+                  ["care", "Avtokosmetika"],
+                  ["paint", "Avtokraska"],
+                ].map(([value, label]) => (
+                  <button
+                    className={`fb${filter === value ? " on" : ""}`}
+                    type="button"
+                    key={value}
+                    onClick={() => setFilter(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid" id="list">
+              {visibleProducts.length ? (
+                visibleProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onAdd={addToCart}
+                    onOpen={setSelectedProduct}
+                  />
+                ))
+              ) : (
+                <p className="empty">
+                  {products.length
+                    ? "Mahsulot topilmadi."
+                    : "Katalogda hozircha mahsulot yo‘q."}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section style={{ paddingTop: 0 }}>
+          <div className="container">
+            <div className="why">
+              <div className="w">
+                <b>✅</b>
+                <h3>Sifatli mahsulot</h3>
+                <p>
+                  Avtomobil parvarishi va bo‘yash uchun kerakli materiallar bir
+                  joyda.
+                </p>
+              </div>
+              <div className="w">
+                <b>💬</b>
+                <h3>Tez buyurtma</h3>
+                <p>
+                  Savatchani to‘ldiring va buyurtmani WhatsApp yoki Telegram
+                  orqali yuboring.
+                </p>
+              </div>
+              <div className="w">
+                <b>🚛</b>
+                <h3>Yetkazib berish</h3>
+                <p>
+                  Yetkazib berish mavjud. Shartlarni do‘kon bilan aniqlashtiring.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section style={{ paddingTop: 0 }}>
+          <div className="container">
+            <div className="deliv">
+              <div>
+                <div className="tag" style={{ color: "#d6ad62" }}>
+                  DELIVERY SERVICE
+                </div>
+                <h2>Yetkazib berish mavjud 🚛</h2>
+                <p>
+                  Buyurtma va yetkazib berish shartlarini do‘kon bilan
+                  aniqlashtiring.
+                </p>
+              </div>
+              <a href="#contact" className="btn">
+                Bog‘lanish →
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section className="contact" id="contact">
+          <div className="container">
+            <div className="st">
+              <small>CONTACT</small>
+              <h2>Biz bilan bog‘laning</h2>
+            </div>
+            <div className="cb">
+              <div className="ci">
+                <h3>CARSOL AUTO</h3>
+                <p>
+                  📍 <strong>Manzil:</strong>
+                  <br />
+                  {settings.addr || "Toshkent, Sergeli avto bozor D-12"}
+                </p>
+                <p>
+                  📞 <strong>Telefon:</strong>
+                  <br />
+                  {phoneDigits ? `+${phoneDigits}` : "Tez orada"}
+                </p>
+                <p>🚛 <strong>Yetkazib berish:</strong><br />Mavjud</p>
+                {settings.hours && (
+                  <p>
+                    🕘 <strong>Ish vaqti:</strong>
+                    <br />
+                    {settings.hours}
+                  </p>
+                )}
+                {instagram && (
+                  <p>
+                    📷 <strong>Instagram:</strong>
+                    <br />
+                    <a
+                      href={`https://instagram.com/${encodeURIComponent(instagram)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      @{instagram}
+                    </a>
+                  </p>
+                )}
+                {telegram && (
+                  <p>
+                    ✈️ <strong>Telegram:</strong>
+                    <br />@{telegram}
+                  </p>
+                )}
+              </div>
+              <div className="ci">
+                <h3>Bizning do‘kon</h3>
+                <p>
+                  Mahsulotlar va buyurtmalar haqida ma’lumot olish uchun
+                  do‘konimizga tashrif buyuring.
+                </p>
+                <a
+                  className="btn"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={mapUrl}
+                >
+                  Xaritada ko‘rish ↗
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer>
+        <div className="container">
+          © {new Date().getFullYear()} CARSOL AUTO. Barcha huquqlar himoyalangan.
+        </div>
+      </footer>
+
+      <AccountModal
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        currentUser={currentUser}
+        users={users}
+        onLogin={login}
+        onRegister={register}
+        onSignOut={signOut}
+        onPromote={promoteUser}
+      />
+      <Modal
+        id="productDetailM"
+        open={Boolean(selectedProduct)}
+        title={selectedProduct?.name || "Mahsulot"}
+        onClose={() => setSelectedProduct(null)}
+      >
+        {selectedProduct && (
+          <div className="product-detail">
+            <div className="product-detail-image">
+              {selectedProduct.img ? (
+                <img src={selectedProduct.img} alt={selectedProduct.name} />
+              ) : (
+                <span>{selectedProduct.emoji || "📦"}</span>
+              )}
+            </div>
+            <div className="product-detail-info">
+              <span className="product-detail-code">
+                {selectedProduct.code}
+              </span>
+              {selectedProduct.desc && <p>{selectedProduct.desc}</p>}
+              <div className="product-detail-price">
+                {selectedProduct.price > 0
+                  ? formatMoney(selectedProduct.price)
+                  : "Narxini so‘rang"}
+              </div>
+              <div className="product-detail-stock">
+                {isAvailable(selectedProduct)
+                  ? `Omborda: ${selectedProduct.qty} ta`
+                  : "Hozirda mavjud emas"}
+              </div>
+              <button
+                className="btn"
+                type="button"
+                disabled={!isAvailable(selectedProduct)}
+                onClick={() => {
+                  addToCart(selectedProduct);
+                  setSelectedProduct(null);
+                }}
+              >
+                + Savatchaga qo‘shish
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+      <div className={`toast${notice ? " show" : ""}`} role="status" aria-live="polite">
+        {notice}
+      </div>
+    </>
+  );
+}
+
