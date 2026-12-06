@@ -4,7 +4,8 @@ TEXNOLOGIYALAR:
 - React va JavaScript (Vite orqali).
 - Mahsulotlar, savatcha, profillar, buyurtmalar va sozlamalar browser localStorage
   xotirasida saqlanadi.
-- Firebase, Supabase, backend yoki ma’lumotlar bazasi ishlatilmaydi.
+- Do‘konning asosiy ma’lumotlari hozircha browser localStorage’da saqlanadi.
+- Supabase Edge Function namunasi `supabase/functions/whoami` ichida mavjud.
 
 ISHGA TUSHIRISH:
 1. Node.js o‘rnatilgan bo‘lsin.
@@ -12,6 +13,17 @@ ISHGA TUSHIRISH:
 3. `npm run dev` buyrug‘ini bajaring.
 4. Terminal ko‘rsatgan lokal manzilni brauzerda oching.
 5. Tekshiruv/prod build uchun `npm run build` bajaring.
+
+SUPABASE EDGE FUNCTION:
+- `whoami` funksiyasi Supabase JWT bilan autentifikatsiya qilingan foydalanuvchini
+  aniqlaydi va uning ID hamda emailini qaytaradi.
+- Edge Function uchun `@supabase/server` npm orqali o‘rnatilmaydi; funksiya
+  `npm:@supabase/server@1` modulini bevosita import qiladi.
+- Supabase Edge Functions kerakli Supabase muhit o‘zgaruvchilarini avtomatik
+  beradi. Secret keyni frontend kodiga yoki repoga qo‘shmang.
+- Lokal ishlatish uchun Supabase CLI va Docker kerak: `supabase start`, so‘ng
+  boshqa terminalda `supabase functions serve whoami`.
+- Loyihaga bog‘langan Supabase CLI bilan joylash: `supabase functions deploy whoami`.
 
 MAHSULOTLAR:
 - Birinchi ishga tushganda loyihadagi namunaviy katalog localStorage’ga yoziladi.
