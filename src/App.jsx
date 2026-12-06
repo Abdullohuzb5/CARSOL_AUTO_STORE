@@ -31,7 +31,7 @@ const EMPTY_SETTINGS = {
 
 const ADMIN_ACCOUNT = {
   name: "abdulloh",
-  phone: "90327710",
+  phone: "903277150",
   password: "abdulloh200111",
 };
 
