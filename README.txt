@@ -33,7 +33,7 @@ SUPABASE MA’LUMOTLAR BAZASINI SOZLASH:
    `supabase db push`
 2. `.env.example` faylidan `.env.local` nusxa yarating. Supabase Dashboard >
    Project Settings > API’dan Project URL va publishable/anon keyni kiriting.
-   `VITE_SUPABASE_ANON_KEY` maydoniga faqat publishable/anon kalit yoziladi.
+   `VITE_SUPABASE_PUBLISHABLE_KEY` maydoniga faqat publishable kalit yoziladi.
 3. Birinchi admin uchun sayt orqali email bilan hisob yarating. Email tasdiqlanib,
    profili yaratilgach, Supabase SQL Editor’da quyidagini bajaring (emailni almashtiring):
    `update public.profiles set role = 'admin', is_primary = true where email = 'admin@example.com';`
