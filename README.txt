@@ -29,9 +29,9 @@ SUPABASE EDGE FUNCTION:
 
 SUPABASE MA’LUMOTLAR BAZASINI SOZLASH:
 1. Supabase loyihasida `supabase/migrations` migratsiyasini qo‘llang:
-   `supabase login`
-   `supabase link --project-ref hmxpqrfrxyystxgrutoy`
-   `supabase db push`
+   `npx supabase login`
+   `npx supabase link --project-ref hmxpqrfrxyystxgrutoy`
+   `npx supabase db push --remote`
 2. `.env.example` faylidan `.env.local` nusxa yarating. Supabase Dashboard >
    Project Settings > API’dan Project URL va publishable/anon keyni kiriting.
    `VITE_SUPABASE_PUBLISHABLE_KEY` maydoniga faqat publishable kalit yoziladi.
