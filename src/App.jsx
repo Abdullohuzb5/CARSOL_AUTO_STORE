@@ -870,6 +870,29 @@ export default function App() {
     }
   }
 
+  function deleteAdmin(id) {
+    if (currentUser?.role !== "admin") return;
+    const admin = users.find((user) => user.id === id);
+    if (!admin) return;
+    const isFixedAdmin =
+      String(admin.name || "").trim().toLowerCase() === ADMIN_ACCOUNT.name &&
+      String(admin.phone || "").replace(/\D/g, "") === ADMIN_ACCOUNT.phone;
+    if (isFixedAdmin) {
+      setNotice("Asosiy admin hisobini o‘chirib bo‘lmaydi.");
+      return;
+    }
+    if (admin.id === currentUser.id) {
+      setNotice("O‘z hisobingizni adminlar ro‘yxatidan o‘chirib bo‘lmaydi.");
+      return;
+    }
+    if (!window.confirm(`${admin.name} admin hisobini o‘chirmoqchimisiz?`)) return;
+    const nextUsers = users.filter((user) => user.id !== id);
+    if (persist(STORAGE_KEYS.users, nextUsers, "Admin o‘chirilmadi")) {
+      setUsers(nextUsers);
+      setNotice("Admin hisob o‘chirildi ✓");
+    }
+  }
+
   async function createAdmin(form) {
     if (currentUser?.role !== "admin") return;
     const name = form.name.trim();
@@ -1007,6 +1030,7 @@ export default function App() {
             onExport={exportOrders}
             onPromoteUser={promoteUser}
             onCreateAdmin={createAdmin}
+            onDeleteAdmin={deleteAdmin}
             theme={theme}
             onThemeToggle={() =>
               setTheme((previous) => {

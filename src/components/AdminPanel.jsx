@@ -181,6 +181,7 @@ export default function AdminPanel({
   onExport,
   onPromoteUser,
   onCreateAdmin,
+  onDeleteAdmin,
   theme,
   onThemeToggle,
 }) {
@@ -767,43 +768,53 @@ export default function AdminPanel({
             >
               <h3>Yangi admin qo‘shish</h3>
               <p>Ism, telefon raqam va parol bilan admin hisob yarating.</p>
-              <input
-                type="text"
-                placeholder="Admin ismi"
-                required
-                value={adminForm.name}
-                onChange={(event) =>
-                  setAdminForm((previous) => ({
-                    ...previous,
-                    name: event.target.value,
-                  }))
-                }
-              />
-              <input
-                type="tel"
-                placeholder="Telefon raqami"
-                required
-                value={adminForm.phone}
-                onChange={(event) =>
-                  setAdminForm((previous) => ({
-                    ...previous,
-                    phone: event.target.value,
-                  }))
-                }
-              />
-              <input
-                type="password"
-                placeholder="Admin paroli"
-                minLength={6}
-                required
-                value={adminForm.password}
-                onChange={(event) =>
-                  setAdminForm((previous) => ({
-                    ...previous,
-                    password: event.target.value,
-                  }))
-                }
-              />
+              <label className="admin-field">
+                <span>Admin ismi</span>
+                <input
+                  type="text"
+                  placeholder="Masalan: Azizbek"
+                  required
+                  value={adminForm.name}
+                  onChange={(event) =>
+                    setAdminForm((previous) => ({
+                      ...previous,
+                      name: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="admin-field">
+                <span>Telefon raqami</span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="+998 90 123 45 67"
+                  required
+                  value={adminForm.phone}
+                  onChange={(event) =>
+                    setAdminForm((previous) => ({
+                      ...previous,
+                      phone: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="admin-field">
+                <span>Parol</span>
+                <input
+                  type="password"
+                  placeholder="Kamida 6 ta belgi"
+                  minLength={6}
+                  required
+                  value={adminForm.password}
+                  onChange={(event) =>
+                    setAdminForm((previous) => ({
+                      ...previous,
+                      password: event.target.value,
+                    }))
+                  }
+                />
+              </label>
               <button className="btn" type="submit">
                 Admin qo‘shish
               </button>
@@ -820,7 +831,20 @@ export default function AdminPanel({
                       {admin.name}
                       <small>{admin.phone || "Telefon ko‘rsatilmagan"}</small>
                     </div>
-                    <b>ADMIN</b>
+                    {admin.name?.trim().toLowerCase() === "abdulloh" ? (
+                      <b className="admin-role-badge">ASOSIY ADMIN</b>
+                    ) : (
+                      <div className="admin-row-actions">
+                        <b className="admin-role-badge">ADMIN</b>
+                        <button
+                          className="btn danger sm"
+                          type="button"
+                          onClick={() => onDeleteAdmin(admin.id)}
+                        >
+                          O‘chirish
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
 

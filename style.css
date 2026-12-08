@@ -1355,6 +1355,73 @@
         margin-bottom: 4px;
       }
 
+      .admin-field {
+        display: grid;
+        gap: 6px;
+      }
+
+      .admin-field > span {
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .admin-create-card input {
+        width: 100%;
+        min-height: 46px;
+        padding: 11px 13px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        outline: 0;
+        background: var(--card);
+        color: var(--text);
+        -webkit-text-fill-color: var(--text);
+        caret-color: var(--gold);
+        transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+      }
+
+      .admin-create-card input::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+
+      .admin-create-card input:focus {
+        border-color: var(--gold);
+        box-shadow: 0 0 0 3px rgba(214, 173, 98, 0.13);
+        background: var(--card);
+      }
+
+      .admin-create-card input:-webkit-autofill,
+      .admin-create-card input:-webkit-autofill:hover,
+      .admin-create-card input:-webkit-autofill:focus {
+        -webkit-text-fill-color: var(--text);
+        box-shadow: 0 0 0 1000px var(--card) inset;
+        caret-color: var(--gold);
+      }
+
+      .admin-row-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .admin-role-badge {
+        color: var(--text);
+        font-size: 11px;
+        white-space: nowrap;
+      }
+
+      .btn.danger {
+        border: 1px solid #b84b4b;
+        background: #b84b4b;
+        color: #fff;
+      }
+
+      .btn.danger:hover {
+        background: transparent;
+        color: #d85b5b;
+      }
+
       .admin-list-card h4 {
         margin: 18px 0 8px;
       }
