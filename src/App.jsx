@@ -527,20 +527,31 @@ export default function App() {
   }
 
   function startProductDraft() {
-    if (!products.length) {
-      setNotice("Nusxa olish uchun katalogda mahsulot bo‘lishi kerak.");
-      return;
+    if (products.length) {
+      const source = products[0];
+      setDraft({
+        ...JSON.parse(JSON.stringify(source)),
+        id: createProductId(products),
+        code: createProductCode(products),
+        name: `${source.name} (nusxa)`,
+        ts: Date.now(),
+      });
+    } else {
+      setDraft({
+        id: createProductId(products),
+        code: createProductCode(products),
+        name: "",
+        cat: "care",
+        emoji: "📦",
+        desc: "",
+        price: 0,
+        oldPrice: 0,
+        qty: 0,
+        stock: true,
+        img: "",
+        ts: Date.now(),
+      });
     }
-    const source = products[0];
-    const id = createProductId(products);
-    const code = createProductCode(products);
-    setDraft({
-      ...JSON.parse(JSON.stringify(source)),
-      id,
-      code,
-      name: `${source.name} (nusxa)`,
-      ts: Date.now(),
-    });
     setEditingId(null);
     setAdminTab("prods");
   }

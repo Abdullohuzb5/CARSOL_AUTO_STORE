@@ -605,9 +605,7 @@ export default function AdminPanel({
               </div>
             ))
           ) : (
-            <p className="empty">
-              Nusxa olish uchun katalogda mahsulot qolmagan.
-            </p>
+            <p className="empty">Katalog hozircha bo‘sh. Yangi mahsulot qo‘shing.</p>
           )}
           {draft && (
             <ProductEditor
