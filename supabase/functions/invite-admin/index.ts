@@ -27,9 +27,13 @@ Deno.serve(async (request) => {
   }
 
   const url = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !anonKey || !serviceRoleKey) {
+  const publishableKey =
+    Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ||
+    Deno.env.get("SUPABASE_ANON_KEY");
+  const elevatedKey =
+    Deno.env.get("SUPABASE_SECRET_KEY") ||
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !publishableKey || !elevatedKey) {
     console.error("Supabase admin invitation secrets are not configured.");
     return Response.json({ error: "Server noto‘g‘ri sozlangan." }, {
       status: 500,
@@ -37,7 +41,7 @@ Deno.serve(async (request) => {
     });
   }
 
-  const callerClient = createClient(url, anonKey, {
+  const callerClient = createClient(url, publishableKey, {
     global: { headers: { Authorization: authorization } },
   });
   const { data: callerData, error: callerError } =
@@ -49,7 +53,7 @@ Deno.serve(async (request) => {
     });
   }
 
-  const adminClient = createClient(url, serviceRoleKey, {
+  const adminClient = createClient(url, elevatedKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data: callerProfile, error: profileError } = await adminClient

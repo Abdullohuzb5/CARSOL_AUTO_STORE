@@ -20,8 +20,9 @@ SUPABASE EDGE FUNCTION:
   aniqlaydi va uning ID hamda emailini qaytaradi.
 - Edge Function uchun `@supabase/server` npm orqali o‘rnatilmaydi; funksiya
   `npm:@supabase/server@1` modulini bevosita import qiladi.
-- Supabase Edge Functions kerakli Supabase muhit o‘zgaruvchilarini avtomatik
-  beradi. Secret keyni frontend kodiga yoki repoga qo‘shmang.
+- Supabase Edge Functions uchun SDK’ni `npm install` qilish shart emas; `npm:`
+  import ishlatiladi. Edge Function backend secretlarini o‘qiydi; maxfiy kalitni
+  frontend kodiga, `.env.local` fayliga yoki repoga qo‘shmang.
 - Lokal ishlatish uchun Supabase CLI va Docker kerak: `supabase start`, so‘ng
   boshqa terminalda `supabase functions serve whoami`.
 - Loyihaga bog‘langan Supabase CLI bilan joylash: `supabase functions deploy whoami`.
@@ -39,9 +40,9 @@ SUPABASE MA’LUMOTLAR BAZASINI SOZLASH:
    `update public.profiles set role = 'admin', is_primary = true where email = 'admin@example.com';`
 4. Adminlarga email taklif yuborish Edge Function’ini deploy qiling:
    Avval Supabase Dashboard > Edge Functions > Secrets’da
-   `SUPABASE_SERVICE_ROLE_KEY` nomli secret yarating.
+   `SUPABASE_SECRET_KEY` nomli secret yarating.
    `supabase functions deploy invite-admin`
-   Service role kalitini frontend `.env` fayliga yoki GitHub’ga hech qachon qo‘ymang.
+   Secret keyni frontend `.env` fayliga yoki GitHub’ga hech qachon qo‘ymang.
 5. Supabase Auth URL Configuration’da sayt manzilingizni Site URL va Redirect URLs
    ro‘yxatiga qo‘shing. Email tasdiqlash sozlamalarini ham tekshiring.
 6. `.env.local` saqlangach, `npm run dev` yoki `npm run build` bajaring.
