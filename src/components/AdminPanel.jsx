@@ -49,7 +49,7 @@ function ProductEditor({ draft, onChange, onImage, onSave, onCancel, editing }) 
         onSave();
       }}
     >
-      <h3>{editing ? `Tahrirlash: ${draft.name}` : "Yangi mahsulot nusxasi"}</h3>
+      <h3>{editing ? `Tahrirlash: ${draft.name}` : "Yangi mahsulot qo‘shish"}</h3>
       <div className="row2">
         <div>
           <label htmlFor="fN">Mahsulot nomi</label>
@@ -109,7 +109,13 @@ function ProductEditor({ draft, onChange, onImage, onSave, onCancel, editing }) 
       </div>
       <div>
         <label htmlFor="fI">Rasm (1 MB gacha)</label>
-        <input id="fI" type="file" accept="image/*" onChange={onFile} />
+        <input
+          className="product-image-input"
+          id="fI"
+          type="file"
+          accept="image/*"
+          onChange={onFile}
+        />
         {draft.img && (
           <div className="image-preview">
             <img src={draft.img} alt="Mahsulot rasmi" />

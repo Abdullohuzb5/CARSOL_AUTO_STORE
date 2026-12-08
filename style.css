@@ -608,6 +608,29 @@
       .f textarea:focus {
         border-color: var(--gold);
       }
+      .f .product-image-input {
+        padding: 8px;
+        border-style: dashed;
+        background: var(--card);
+        color: var(--text);
+        cursor: pointer;
+      }
+      .product-image-input::file-selector-button {
+        margin-right: 12px;
+        padding: 9px 14px;
+        border: 0;
+        border-radius: 7px;
+        background: var(--gold);
+        color: var(--onGold);
+        font: inherit;
+        font-weight: 800;
+        cursor: pointer;
+        transition: filter 0.2s, transform 0.2s;
+      }
+      .product-image-input::file-selector-button:hover {
+        filter: brightness(1.08);
+        transform: translateY(-1px);
+      }
       .f label {
         font-size: 12px;
         color: var(--muted);
@@ -1226,6 +1249,7 @@
       }
 
       .admin-header {
+        position: static;
         height: 82px;
         padding: 0 5%;
         display: flex;
