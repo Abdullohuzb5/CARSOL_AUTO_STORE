@@ -5,6 +5,20 @@ import CartModal from "./components/CartModal.jsx";
 import Modal from "./components/Modal.jsx";
 import ProductCard from "./components/ProductCard.jsx";
 import {
+  fetchOrders as fetchCloudOrders,
+  fetchProducts as fetchCloudProducts,
+  fetchProfile,
+  fetchProfiles,
+  fetchSettings as fetchCloudSettings,
+  insertOrder,
+  removeOrder,
+  removeProduct,
+  saveProducts as saveCloudProducts,
+  saveSettings as saveCloudSettings,
+  updateOrder,
+  updateProfileRole,
+} from "./cloudStore.js";
+import {
   createProductCode,
   createProductId,
   DEFAULT_PRODUCTS,
@@ -16,6 +30,7 @@ import {
   STORAGE_KEYS,
   writeStoredValue,
 } from "./storage.js";
+import { isSupabaseConfigured, supabase } from "./supabaseClient.js";
 
 const EMPTY_SETTINGS = {
   phone: "",
@@ -27,12 +42,6 @@ const EMPTY_SETTINGS = {
   maps: "",
   slogan: "",
   heroText: "",
-};
-
-const ADMIN_ACCOUNT = {
-  name: "abdulloh",
-  phone: "903277150",
-  password: "abdulloh200111",
 };
 
 function loadInitialState() {
@@ -89,32 +98,6 @@ function loadInitialState() {
       role: user.role === "admin" ? "admin" : "user",
     });
   });
-  const fixedAdminIndex = normalizedUsers.findIndex(
-    (user) =>
-      String(user.name || "").trim().toLowerCase() === ADMIN_ACCOUNT.name &&
-      (
-        String(user.phone || "").replace(/\D/g, "") === ADMIN_ACCOUNT.phone ||
-        String(user.phone || "").replace(/\D/g, "") === "908110683"
-      )
-  );
-  if (fixedAdminIndex >= 0) {
-    normalizedUsers[fixedAdminIndex] = {
-      ...normalizedUsers[fixedAdminIndex],
-      phone: ADMIN_ACCOUNT.phone,
-      role: "admin",
-    };
-  } else {
-    normalizedUsers.unshift({
-      id: "admin-abdulloh",
-      name: ADMIN_ACCOUNT.name,
-      email: "",
-      phone: ADMIN_ACCOUNT.phone,
-      address: "",
-      password: ADMIN_ACCOUNT.password,
-      role: "admin",
-    });
-  }
-
   return {
     products: normalizeProducts(productValue),
     seedProducts:
@@ -179,15 +162,27 @@ function orderMessage(order) {
 
 export default function App() {
   const [initial] = useState(loadInitialState);
-  const [products, setProducts] = useState(initial.products);
+  const [products, setProducts] = useState(
+    isSupabaseConfigured ? [] : initial.products
+  );
   const [cart, setCart] = useState(initial.cart);
-  const [users, setUsers] = useState(initial.users);
-  const [orders, setOrders] = useState(initial.orders);
-  const [currentUser, setCurrentUser] = useState(initial.currentUser);
-  const [settings, setSettings] = useState(initial.settings);
+  const [users, setUsers] = useState(
+    isSupabaseConfigured ? [] : initial.users
+  );
+  const [orders, setOrders] = useState(
+    isSupabaseConfigured ? [] : initial.orders
+  );
+  const [currentUser, setCurrentUser] = useState(
+    isSupabaseConfigured ? null : initial.currentUser
+  );
+  const [authUser, setAuthUser] = useState(null);
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
+  const [settings, setSettings] = useState(
+    isSupabaseConfigured ? EMPTY_SETTINGS : initial.settings
+  );
   const [theme, setTheme] = useState(initial.theme);
   const [notice, setNotice] = useState(
-    initial.errors.length
+    !isSupabaseConfigured && initial.errors.length
       ? `LocalStorage ma’lumotini o‘qib bo‘lmadi: ${initial.errors[0]}`
       : ""
   );
@@ -210,7 +205,179 @@ export default function App() {
     address: "",
   });
   const orderCountRef = useRef(initial.orders.length);
+  const orderSubmittingRef = useRef(false);
   const catalogChannelRef = useRef(null);
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let active = true;
+
+    const loadPublicData = async () => {
+      try {
+        const [remoteProducts, remoteSettings] = await Promise.all([
+          fetchCloudProducts(),
+          fetchCloudSettings(),
+        ]);
+        if (!active) return;
+        setProducts(normalizeProducts(remoteProducts));
+        setSettings({ ...EMPTY_SETTINGS, ...remoteSettings });
+      } catch (error) {
+        if (active) {
+          setNotice(
+            `Supabase ma’lumotlarini yuklab bo‘lmadi: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+        }
+      }
+    };
+
+    void loadPublicData();
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        setNotice(`Seansni tekshirib bo‘lmadi: ${error.message}`);
+        setAuthReady(true);
+        return;
+      }
+      setAuthUser(data.session?.user || null);
+      if (!data.session?.user) setAuthReady(true);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user || null;
+      setAuthUser(user);
+      setAuthReady(!user);
+    });
+    const channel = supabase
+      .channel("store-database-changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "products" },
+        () => void loadPublicData()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "store_settings" },
+        () => void loadPublicData()
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let active = true;
+    if (!authUser) {
+      setCurrentUser(null);
+      setUsers([]);
+      setOrders([]);
+      setAuthReady(true);
+      return undefined;
+    }
+
+    const loadAccountData = async () => {
+      try {
+        const profile = await fetchProfile(authUser.id);
+        if (!active) return;
+        const session = {
+          ...profile,
+          role: profile.role === "admin" ? "admin" : "user",
+        };
+        setCurrentUser(session);
+        setAuthReady(true);
+        if (session.role === "admin") {
+          try {
+            const [remoteUsers, remoteOrders, currentProfile] = await Promise.all([
+              fetchProfiles(),
+              fetchCloudOrders(),
+              fetchProfile(authUser.id),
+            ]);
+            if (!active) return;
+            setUsers(remoteUsers);
+            setOrders(remoteOrders);
+            setCurrentUser(currentProfile);
+          } catch (error) {
+            if (active) {
+              setNotice(
+                `Admin ma’lumotlarini yuklab bo‘lmadi: ${
+                  error instanceof Error ? error.message : String(error)
+                }`
+              );
+            }
+          }
+        } else {
+          setUsers([]);
+          setOrders([]);
+        }
+      } catch (error) {
+        if (active) {
+          setCurrentUser(null);
+          setAuthReady(true);
+          setNotice(
+            `Profil ma’lumotini yuklab bo‘lmadi: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+        }
+      }
+    };
+
+    void loadAccountData();
+    return () => {
+      active = false;
+    };
+  }, [authUser]);
+
+  useEffect(() => {
+    if (!supabase || currentUser?.role !== "admin") return undefined;
+    let active = true;
+    const refreshAdminData = async () => {
+      try {
+        const [remoteUsers, remoteOrders, currentProfile] = await Promise.all([
+          fetchProfiles(),
+          fetchCloudOrders(),
+          fetchProfile(currentUser.id),
+        ]);
+        if (!active) return;
+        setUsers(remoteUsers);
+        setOrders(remoteOrders);
+        setCurrentUser(currentProfile);
+      } catch (error) {
+        if (active) {
+          setNotice(
+            `Admin ma’lumotlari yangilanmadi: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+        }
+      }
+    };
+    const channel = supabase
+      .channel(`admin-data-${currentUser.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "orders" },
+        () => void refreshAdminData()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "profiles" },
+        () => void refreshAdminData()
+      )
+      .subscribe();
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [currentUser?.id, currentUser?.role]);
 
   useEffect(() => {
     if (theme) document.documentElement.dataset.theme = theme;
@@ -222,6 +389,7 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     if (!initial.seedProducts) return;
     const result = writeStoredValue(STORAGE_KEYS.products, products);
     if (!result.ok)
@@ -264,6 +432,7 @@ export default function App() {
 
   useEffect(() => {
     const syncStoredData = (event) => {
+      if (isSupabaseConfigured) return;
       if (!event.key) return;
       let value = null;
       try {
@@ -298,6 +467,7 @@ export default function App() {
     const channel = new BroadcastChannel("carsol-store-sync");
     catalogChannelRef.current = channel;
     channel.onmessage = (event) => {
+      if (isSupabaseConfigured) return;
       const message = event.data;
       if (!message || typeof message !== "object") return;
 
@@ -314,6 +484,7 @@ export default function App() {
     };
 
     const syncOnFocus = () => {
+      if (isSupabaseConfigured) return;
       const savedProducts = readStoredValue(STORAGE_KEYS.products, DEFAULT_PRODUCTS);
       if (Array.isArray(savedProducts.value)) {
         setProducts(normalizeProducts(savedProducts.value));
@@ -337,12 +508,16 @@ export default function App() {
   }, [orders]);
 
   useEffect(() => {
-    if (window.location.hash === "#admin" && currentUser?.role !== "admin") {
+    if (
+      authReady &&
+      window.location.hash === "#admin" &&
+      currentUser?.role !== "admin"
+    ) {
       window.history.replaceState(null, "", window.location.pathname);
       setAdminOpen(false);
       setNotice("Admin panel uchun admin hisobiga kiring.");
     }
-  }, [currentUser]);
+  }, [currentUser, authReady]);
 
   function persist(key, value, failureLabel = "Ma’lumot saqlanmadi") {
     const result = writeStoredValue(key, value);
@@ -353,16 +528,34 @@ export default function App() {
     return true;
   }
 
-  function saveProducts(nextProducts, successMessage) {
-    if (!persist(STORAGE_KEYS.products, nextProducts, "Katalog saqlanmadi"))
+  async function saveProducts(nextProducts, successMessage) {
+    try {
+      if (isSupabaseConfigured) {
+        const changedProducts = nextProducts.filter((product) => {
+          const previous = products.find((item) => item.id === product.id);
+          return !previous || JSON.stringify(previous) !== JSON.stringify(product);
+        });
+        await saveCloudProducts(changedProducts);
+      } else if (!persist(STORAGE_KEYS.products, nextProducts, "Katalog saqlanmadi")) {
+        return false;
+      }
+      setProducts(nextProducts);
+      if (!isSupabaseConfigured) {
+        catalogChannelRef.current?.postMessage({
+          type: "products",
+          value: nextProducts,
+        });
+      }
+      if (successMessage) setNotice(successMessage);
+      return true;
+    } catch (error) {
+      setNotice(
+        `Katalog saqlanmadi: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
       return false;
-    setProducts(nextProducts);
-    catalogChannelRef.current?.postMessage({
-      type: "products",
-      value: nextProducts,
-    });
-    if (successMessage) setNotice(successMessage);
-    return true;
+    }
   }
 
   function saveCart(nextCart) {
@@ -451,7 +644,7 @@ export default function App() {
     setOrderForm((previous) => ({ ...previous, [key]: value }));
   }
 
-  function handleOrderSubmit(event) {
+  async function handleOrderSubmit(event) {
     event.preventDefault();
     if (!cartItems.length) {
       setNotice("Savatcha hozircha bo‘sh.");
@@ -463,57 +656,79 @@ export default function App() {
       setNotice("Ism va to‘g‘ri telefon raqamini kiriting.");
       return;
     }
+    if (orderSubmittingRef.current) return;
+    orderSubmittingRef.current = true;
+    const orderWindow = window.open("about:blank", "_blank");
+    if (orderWindow) orderWindow.opener = null;
 
-    const order = {
-      id: createProductId(orders),
-      no: uniqueOrderNumber(orders),
-      items: cartItems.map((item) => ({ ...item })),
-      total: cartItems.reduce(
-        (sum, item) => sum + item.price * item.qty,
-        0
-      ),
-      name,
-      phone,
-      address: orderForm.address.trim(),
-      status: "Yangi",
-      ts: Date.now(),
-    };
-    const nextOrders = [...orders, order];
-    if (!persist(STORAGE_KEYS.orders, nextOrders, "Buyurtma saqlanmadi"))
-      return;
-    setOrders(nextOrders);
-    let cartCleared = saveCart({});
-    if (!cartCleared) {
-      try {
-        window.localStorage.removeItem(STORAGE_KEYS.cart);
-        setCart({});
-        cartCleared = true;
-      } catch {
-        setCart({});
+    try {
+      const order = {
+        id: createProductId(orders),
+        no: uniqueOrderNumber(orders),
+        items: cartItems.map((item) => ({ ...item })),
+        total: cartItems.reduce(
+          (sum, item) => sum + item.price * item.qty,
+          0
+        ),
+        name,
+        phone,
+        address: orderForm.address.trim(),
+        status: "Yangi",
+        ts: Date.now(),
+      };
+      if (isSupabaseConfigured) {
+        await insertOrder(order);
+      } else {
+        const nextOrders = [...orders, order];
+        if (!persist(STORAGE_KEYS.orders, nextOrders, "Buyurtma saqlanmadi")) {
+          orderWindow?.close();
+          return;
+        }
+        setOrders(nextOrders);
       }
-    }
+      let cartCleared = saveCart({});
+      if (!cartCleared) {
+        try {
+          window.localStorage.removeItem(STORAGE_KEYS.cart);
+          setCart({});
+          cartCleared = true;
+        } catch {
+          setCart({});
+        }
+      }
 
-    const text = encodeURIComponent(orderMessage(order));
-    const submitter = event.nativeEvent.submitter;
-    const kind = submitter?.dataset.orderKind || "wa";
-    const waPhone = String(settings.wa || settings.phone || "").replace(
-      /\D/g,
-      ""
-    );
-    const telegram = String(settings.tg || "").replace(/^@/, "");
-    const url =
-      kind === "wa"
-        ? `https://wa.me/${waPhone}?text=${text}`
-        : telegram
-        ? `https://t.me/${encodeURIComponent(telegram)}?text=${text}`
-        : `https://t.me/share/url?url=%20&text=${text}`;
-    window.open(url, "_blank", "noopener,noreferrer");
-    setCartOpen(false);
-    setNotice(
-      cartCleared
-        ? `Buyurtma ${order.no} saqlandi ✓`
-        : `Buyurtma ${order.no} saqlandi, lekin savatchani localStorage’dan tozalab bo‘lmadi.`
-    );
+      const text = encodeURIComponent(orderMessage(order));
+      const submitter = event.nativeEvent.submitter;
+      const kind = submitter?.dataset.orderKind || "wa";
+      const waPhone = String(settings.wa || settings.phone || "").replace(
+        /\D/g,
+        ""
+      );
+      const telegram = String(settings.tg || "").replace(/^@/, "");
+      const url =
+        kind === "wa"
+          ? `https://wa.me/${waPhone}?text=${text}`
+          : telegram
+          ? `https://t.me/${encodeURIComponent(telegram)}?text=${text}`
+          : `https://t.me/share/url?url=%20&text=${text}`;
+      if (orderWindow) orderWindow.location.href = url;
+      else window.location.assign(url);
+      setCartOpen(false);
+      setNotice(
+        cartCleared
+          ? `Buyurtma ${order.no} saqlandi ✓`
+          : `Buyurtma ${order.no} saqlandi, lekin savatchani localStorage’dan tozalab bo‘lmadi.`
+      );
+    } catch (error) {
+      orderWindow?.close();
+      setNotice(
+        `Buyurtma bajarilmadi: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    } finally {
+      orderSubmittingRef.current = false;
+    }
   }
 
   function openAdmin() {
@@ -591,7 +806,7 @@ export default function App() {
     setNotice("O‘zgarishlar bekor qilindi.");
   }
 
-  function saveProductDraft() {
+  async function saveProductDraft() {
     if (!draft) return;
     const name = draft.name.trim();
     const code = draft.code.trim().toUpperCase();
@@ -631,7 +846,7 @@ export default function App() {
         )
       : [savedProduct, ...products];
     if (
-      saveProducts(
+      await saveProducts(
         nextProducts,
         editingId ? "Mahsulot yangilandi ✓" : "Yangi mahsulot katalogga qo‘shildi ✓"
       )
@@ -641,25 +856,52 @@ export default function App() {
     }
   }
 
-  function deleteProduct(id) {
+  async function deleteProduct(id) {
     const product = products.find((item) => item.id === id);
     if (!product || !window.confirm(`“${product.name}” mahsuloti o‘chirilsinmi?`))
       return;
     const nextProducts = products.filter((item) => item.id !== id);
-    saveProducts(nextProducts, "Mahsulot katalogdan o‘chirildi.");
+    if (isSupabaseConfigured) {
+      try {
+        await removeProduct(id);
+        setProducts(nextProducts);
+        setNotice("Mahsulot katalogdan o‘chirildi.");
+      } catch (error) {
+        setNotice(
+          `Mahsulot o‘chirilmadi: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+        return;
+      }
+    } else {
+      await saveProducts(nextProducts, "Mahsulot katalogdan o‘chirildi.");
+    }
     if (editingId === id) {
       setDraft(null);
       setEditingId(null);
     }
   }
 
-  function changeOrderStatus(id, status) {
+  async function changeOrderStatus(id, status) {
     if (status === "Bekor qilindi") {
       const order = orders.find((item) => item.id === id);
       if (!order || !window.confirm(`${order.no} zakazi bekor qilinib, ro‘yxatdan o‘chirilsinmi?`))
         return;
       const nextOrders = orders.filter((item) => item.id !== id);
-      if (persist(STORAGE_KEYS.orders, nextOrders, "Zakaz bekor qilinmadi")) {
+      if (isSupabaseConfigured) {
+        try {
+          await removeOrder(id);
+          setOrders(nextOrders);
+          setNotice("Zakaz bekor qilindi va admin paneldan o‘chirildi.");
+        } catch (error) {
+          setNotice(
+            `Zakaz bekor qilinmadi: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          );
+        }
+      } else if (persist(STORAGE_KEYS.orders, nextOrders, "Zakaz bekor qilinmadi")) {
         setOrders(nextOrders);
         setNotice("Zakaz bekor qilindi va admin paneldan o‘chirildi.");
       }
@@ -668,38 +910,73 @@ export default function App() {
     const nextOrders = orders.map((order) =>
       order.id === id ? { ...order, status } : order
     );
-    if (persist(STORAGE_KEYS.orders, nextOrders, "Buyurtma holati saqlanmadi")) {
+    if (isSupabaseConfigured) {
+      try {
+        await updateOrder(id, { status });
+        setOrders(nextOrders);
+        setNotice(`Buyurtma holati: ${status}`);
+      } catch (error) {
+        setNotice(
+          `Buyurtma holati saqlanmadi: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+    } else if (persist(STORAGE_KEYS.orders, nextOrders, "Buyurtma holati saqlanmadi")) {
       setOrders(nextOrders);
       setNotice(`Buyurtma holati: ${status}`);
     }
   }
 
-  function deleteOrder(id) {
+  async function deleteOrder(id) {
     const order = orders.find((item) => item.id === id);
     if (!order || !window.confirm(`${order.no} buyurtmasi o‘chirilsinmi?`))
       return;
     const nextOrders = orders.filter((item) => item.id !== id);
-    if (persist(STORAGE_KEYS.orders, nextOrders, "Buyurtma o‘chirilmadi")) {
+    if (isSupabaseConfigured) {
+      try {
+        await removeOrder(id);
+        setOrders(nextOrders);
+        setNotice("Buyurtma o‘chirildi.");
+      } catch (error) {
+        setNotice(
+          `Buyurtma o‘chirilmadi: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+    } else if (persist(STORAGE_KEYS.orders, nextOrders, "Buyurtma o‘chirilmadi")) {
       setOrders(nextOrders);
       setNotice("Buyurtma o‘chirildi.");
     }
   }
 
-  function adjustStock(id, difference) {
+  async function adjustStock(id, difference) {
     if (!Number.isFinite(difference) || difference === 0) return;
     const nextProducts = products.map((product) =>
       product.id === id
         ? { ...product, qty: Math.max(0, product.qty + difference) }
         : product
     );
-    saveProducts(nextProducts, "Ombor yangilandi ✓");
+    await saveProducts(nextProducts, "Ombor yangilandi ✓");
   }
 
-  function saveSettings(nextSettings) {
+  async function saveSettings(nextSettings) {
     const updated = { ...EMPTY_SETTINGS, ...nextSettings };
-    if (persist(STORAGE_KEYS.settings, updated, "Sozlamalar saqlanmadi")) {
+    try {
+      if (isSupabaseConfigured) {
+        await saveCloudSettings(updated);
+      } else if (!persist(STORAGE_KEYS.settings, updated, "Sozlamalar saqlanmadi")) {
+        return;
+      }
       setSettings(updated);
       setNotice("Sozlamalar saqlandi ✓");
+    } catch (error) {
+      setNotice(
+        `Sozlamalar saqlanmadi: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
     }
   }
 
@@ -718,11 +995,31 @@ export default function App() {
       setNotice("Parol kamida 6 belgidan iborat bo‘lishi kerak.");
       return;
     }
+    if (isSupabaseConfigured) {
+      const email = String(form.email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setNotice("Email manzilini to‘g‘ri kiriting.");
+        return;
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: form.password,
+        options: { data: { name, phone } },
+      });
+      if (error) {
+        setNotice(`Hisob yaratilmadi: ${error.message}`);
+        return;
+      }
+      if (data.session?.user) setAuthUser(data.session.user);
+      setAccountOpen(false);
+      setNotice(
+        data.session
+          ? "Hisob yaratildi ✓"
+          : "Email manzilingizga tasdiqlash havolasi yuborildi."
+      );
+      return;
+    }
     const phoneDigits = phone.replace(/\D/g, "");
-    const isFixedAdmin =
-      name.toLowerCase() === ADMIN_ACCOUNT.name &&
-      phoneDigits === ADMIN_ACCOUNT.phone &&
-      form.password === ADMIN_ACCOUNT.password;
     if (
       users.some(
         (user) =>
@@ -730,11 +1027,7 @@ export default function App() {
           String(user.name || "").trim().toLowerCase() === name.toLowerCase()
       )
     ) {
-      if (isFixedAdmin) {
-        setNotice("Admin hisobiga kirish oynasidan kiring.");
-      } else {
-        setNotice("Bu ism va telefon bilan hisob avval yaratilgan.");
-      }
+      setNotice("Bu ism va telefon bilan hisob avval yaratilgan.");
       return;
     }
 
@@ -746,7 +1039,7 @@ export default function App() {
         phone,
         address: "",
         passwordHash: await hashPassword(form.password),
-        role: isFixedAdmin ? "admin" : "user",
+        role: users.length === 0 ? "admin" : "user",
       };
       const nextUsers = [...users, user];
       if (!persist(STORAGE_KEYS.users, nextUsers, "Hisob saqlanmadi")) return;
@@ -765,7 +1058,7 @@ export default function App() {
       setAccountOpen(false);
       setNotice(
         user.role === "admin"
-          ? "Hisob yaratildi. Siz ushbu brauzer adminisiz ✓"
+          ? "Demo rejimida birinchi hisob admin bo‘ldi ✓"
           : "Hisob yaratildi ✓"
       );
     } catch (error) {
@@ -778,48 +1071,29 @@ export default function App() {
   }
 
   async function login(form) {
+    if (isSupabaseConfigured) {
+      const email = String(form.email || "").trim().toLowerCase();
+      if (!email || !form.password) {
+        setNotice("Email va parolni kiriting.");
+        return;
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password: form.password,
+      });
+      if (error) {
+        setNotice(`Kirish bajarilmadi: ${error.message}`);
+        return;
+      }
+      if (data.user) setAuthUser(data.user);
+      setAccountOpen(false);
+      setNotice("Muvaffaqiyatli kirdingiz ✓");
+      return;
+    }
     const name = (form.name || "").trim();
     const phone = (form.phone || "").replace(/\D/g, "");
     if (name.length < 2 || phone.length < 7) {
       setNotice("Ism va telefon raqamini kiriting.");
-      return;
-    }
-    const isFixedAdmin =
-      name.toLowerCase() === ADMIN_ACCOUNT.name &&
-      phone === ADMIN_ACCOUNT.phone &&
-      form.password === ADMIN_ACCOUNT.password;
-    if (isFixedAdmin) {
-      let admin = users.find(
-        (item) =>
-          String(item.name || "").trim().toLowerCase() === ADMIN_ACCOUNT.name &&
-          String(item.phone || "").replace(/\D/g, "") === ADMIN_ACCOUNT.phone
-      );
-      if (!admin) {
-        admin = {
-          id: "admin-abdulloh",
-          name: ADMIN_ACCOUNT.name,
-          email: "",
-          phone: ADMIN_ACCOUNT.phone,
-          address: "",
-          password: ADMIN_ACCOUNT.password,
-          role: "admin",
-        };
-        const nextUsers = [admin, ...users];
-        if (!persist(STORAGE_KEYS.users, nextUsers, "Admin hisob saqlanmadi")) return;
-        setUsers(nextUsers);
-      }
-      const session = {
-        id: admin.id,
-        name: admin.name,
-        email: "",
-        phone: admin.phone,
-        address: "",
-        role: "admin",
-      };
-      if (!persist(STORAGE_KEYS.currentUser, session, "Seans saqlanmadi")) return;
-      setCurrentUser(session);
-      setAccountOpen(false);
-      setNotice("Admin panelga muvaffaqiyatli kirdingiz ✓");
       return;
     }
     const user = users.find(
@@ -862,7 +1136,17 @@ export default function App() {
     setNotice("Muvaffaqiyatli kirdingiz ✓");
   }
 
-  function signOut() {
+  async function signOut() {
+    if (isSupabaseConfigured) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setNotice(`Hisobdan chiqib bo‘lmadi: ${error.message}`);
+        return;
+      }
+      setAccountOpen(false);
+      setNotice("Hisobdan chiqdingiz.");
+      return;
+    }
     if (!persist(STORAGE_KEYS.currentUser, null, "Hisobdan chiqib bo‘lmadi"))
       return;
     setCurrentUser(null);
@@ -870,8 +1154,26 @@ export default function App() {
     setNotice("Hisobdan chiqdingiz.");
   }
 
-  function promoteUser(id) {
+  async function promoteUser(id) {
     if (currentUser?.role !== "admin") return;
+    if (isSupabaseConfigured) {
+      try {
+        await updateProfileRole(id, "admin");
+        setUsers((previous) =>
+          previous.map((user) =>
+            user.id === id ? { ...user, role: "admin" } : user
+          )
+        );
+        setNotice("Foydalanuvchiga admin huquqi berildi ✓");
+      } catch (error) {
+        setNotice(
+          `Admin huquqi berilmadi: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+      return;
+    }
     const nextUsers = users.map((user) =>
       user.id === id ? { ...user, role: "admin" } : user
     );
@@ -881,14 +1183,11 @@ export default function App() {
     }
   }
 
-  function deleteAdmin(id) {
+  async function deleteAdmin(id) {
     if (currentUser?.role !== "admin") return;
     const admin = users.find((user) => user.id === id);
     if (!admin) return;
-    const isFixedAdmin =
-      String(admin.name || "").trim().toLowerCase() === ADMIN_ACCOUNT.name &&
-      String(admin.phone || "").replace(/\D/g, "") === ADMIN_ACCOUNT.phone;
-    if (isFixedAdmin) {
+    if (isSupabaseConfigured && admin.is_primary) {
       setNotice("Asosiy admin hisobini o‘chirib bo‘lmaydi.");
       return;
     }
@@ -897,6 +1196,24 @@ export default function App() {
       return;
     }
     if (!window.confirm(`${admin.name} admin hisobini o‘chirmoqchimisiz?`)) return;
+    if (isSupabaseConfigured) {
+      try {
+        await updateProfileRole(id, "user");
+        setUsers((previous) =>
+          previous.map((user) =>
+            user.id === id ? { ...user, role: "user" } : user
+          )
+        );
+        setNotice("Admin huquqi olib tashlandi ✓");
+      } catch (error) {
+        setNotice(
+          `Admin huquqi olib tashlanmadi: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+      return;
+    }
     const nextUsers = users.filter((user) => user.id !== id);
     if (persist(STORAGE_KEYS.users, nextUsers, "Admin o‘chirilmadi")) {
       setUsers(nextUsers);
@@ -908,6 +1225,31 @@ export default function App() {
     if (currentUser?.role !== "admin") return;
     const name = form.name.trim();
     const phone = form.phone.trim();
+    if (isSupabaseConfigured) {
+      const email = String(form.email || "").trim().toLowerCase();
+      if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setNotice("Admin ismi va to‘g‘ri email manzilini kiriting.");
+        return;
+      }
+      const { error } = await supabase.functions.invoke("invite-admin", {
+        body: { name, email, phone },
+      });
+      if (error) {
+        setNotice(`Admin taklif qilinmadi: ${error.message}`);
+        return;
+      }
+      try {
+        setUsers(await fetchProfiles());
+        setNotice("Admin taklifi emailga yuborildi ✓");
+      } catch (error) {
+        setNotice(
+          `Taklif yuborildi, ro‘yxat yangilanmadi: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+      return;
+    }
     if (name.length < 2 || phone.replace(/\D/g, "").length < 7) {
       setNotice("Admin ismi va to‘g‘ri telefon raqamini kiriting.");
       return;
@@ -1042,6 +1384,7 @@ export default function App() {
             onPromoteUser={promoteUser}
             onCreateAdmin={createAdmin}
             onDeleteAdmin={deleteAdmin}
+            cloudMode={isSupabaseConfigured}
             theme={theme}
             onThemeToggle={() =>
               setTheme((previous) => {
@@ -1399,6 +1742,7 @@ export default function App() {
         onClose={() => setAccountOpen(false)}
         currentUser={currentUser}
         users={users}
+        supabaseEnabled={isSupabaseConfigured}
         onLogin={login}
         onRegister={register}
         onSignOut={signOut}

@@ -2,9 +2,10 @@ CARSOL AUTO — React asosidagi mahalliy internet-do‘kon.
 
 TEXNOLOGIYALAR:
 - React va JavaScript (Vite orqali).
-- Mahsulotlar, savatcha, profillar, buyurtmalar va sozlamalar browser localStorage
-  xotirasida saqlanadi.
-- Do‘konning asosiy ma’lumotlari hozircha browser localStorage’da saqlanadi.
+- Supabase sozlanmagan bo‘lsa, mahsulotlar, savatcha, profillar, buyurtmalar va
+  sozlamalar demo rejimida browser localStorage xotirasida saqlanadi.
+- Supabase sozlanganda mahsulotlar, buyurtmalar, sozlamalar va profillar umumiy
+  PostgreSQL bazasida saqlanadi; kirish Supabase Auth email/parol orqali bo‘ladi.
 - Supabase Edge Function namunasi `supabase/functions/whoami` ichida mavjud.
 
 ISHGA TUSHIRISH:
@@ -25,8 +26,34 @@ SUPABASE EDGE FUNCTION:
   boshqa terminalda `supabase functions serve whoami`.
 - Loyihaga bog‘langan Supabase CLI bilan joylash: `supabase functions deploy whoami`.
 
+SUPABASE MA’LUMOTLAR BAZASINI SOZLASH:
+1. Supabase loyihasida `supabase/migrations` migratsiyasini qo‘llang:
+   `supabase login`
+   `supabase link --project-ref hmxpqrfrxyystxgrutoy`
+   `supabase db push`
+2. `.env.example` faylidan `.env.local` nusxa yarating. Supabase Dashboard >
+   Project Settings > API’dan Project URL va publishable/anon keyni kiriting.
+   `VITE_SUPABASE_ANON_KEY` maydoniga faqat publishable/anon kalit yoziladi.
+3. Birinchi admin uchun sayt orqali email bilan hisob yarating. Email tasdiqlanib,
+   profili yaratilgach, Supabase SQL Editor’da quyidagini bajaring (emailni almashtiring):
+   `update public.profiles set role = 'admin', is_primary = true where email = 'admin@example.com';`
+4. Adminlarga email taklif yuborish Edge Function’ini deploy qiling:
+   Avval Supabase Dashboard > Edge Functions > Secrets’da
+   `SUPABASE_SERVICE_ROLE_KEY` nomli secret yarating.
+   `supabase functions deploy invite-admin`
+   Service role kalitini frontend `.env` fayliga yoki GitHub’ga hech qachon qo‘ymang.
+5. Supabase Auth URL Configuration’da sayt manzilingizni Site URL va Redirect URLs
+   ro‘yxatiga qo‘shing. Email tasdiqlash sozlamalarini ham tekshiring.
+6. `.env.local` saqlangach, `npm run dev` yoki `npm run build` bajaring.
+- Mahsulotlar va do‘kon sozlamalarini hamma ko‘ra oladi; faqat adminlar o‘zgartiradi.
+- Buyurtmalarni mijozlar yuboradi; ularni ko‘rish va boshqarish faqat adminlarga ochiq.
+- Eski localStorage foydalanuvchilari, katalog va buyurtmalar avtomatik ko‘chmaydi.
+  Foydalanuvchilar yangi email hisob ochishi kerak; avvalgi ma’lumotlarni alohida
+  eksport/import qilish lozim.
+
 MAHSULOTLAR:
-- Birinchi ishga tushganda loyihadagi namunaviy katalog localStorage’ga yoziladi.
+- Demo rejimida birinchi ishga tushganda namunaviy katalog localStorage’ga yoziladi.
+- Supabase rejimida migratsiya namunaviy mahsulotlarni bazaga qo‘shadi.
 - Admin paneldagi “Mahsulot qo‘shish” mavjud birinchi mahsulotdan mustaqil nusxa
   yaratadi. ID va mahsulot kodi takrorlanmas tarzda avtomatik yaratiladi.
 - Nusxa faqat “Saqlash” bosilganda katalogga yoziladi; “Bekor qilish” nusxani
@@ -35,9 +62,10 @@ MAHSULOTLAR:
   kichik bo‘lishi kerak.
 
 ADMIN VA PROFIL:
-- Yangi ro‘yxatdan o‘tgan birinchi hisob ushbu brauzerda admin bo‘ladi.
-- Admin boshqa mahalliy profillarga admin huquqini berishi mumkin.
-- Bu demo/localStorage rejimi bo‘lib, admin huquqi yoki hisob server orqali
-  himoyalanmaydi va faqat shu brauzer/profil ma’lumotlariga taalluqlidir.
-- Mahsulotlar, savatcha, buyurtmalar va sozlamalar shu brauzer xotirasida qoladi.
-- Buyurtma WhatsApp yoki Telegram’ga yuborilishidan oldin localStorage’ga yoziladi.
+- Supabase rejimida ro‘yxatdan o‘tgan barcha hisoblar oddiy foydalanuvchi bo‘ladi;
+  birinchi adminni Supabase SQL Editor orqali admin qilib belgilang.
+- Admin boshqa profillarga admin huquqini beradi yoki adminlikni olib tashlaydi.
+- Supabase sozlanmagan holat faqat demo/localStorage rejimidir; brauzerdagi admin
+  huquqi server tomonidan himoyalanmaydi.
+- Savatcha va mavzu brauzerda qoladi. Buyurtmalar, mahsulotlar va sozlamalar Supabase
+  sozlanganda umumiy bazada bo‘ladi.

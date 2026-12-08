@@ -188,6 +188,7 @@ export default function AdminPanel({
   onPromoteUser,
   onCreateAdmin,
   onDeleteAdmin,
+  cloudMode,
   theme,
   onThemeToggle,
 }) {
@@ -195,6 +196,7 @@ export default function AdminPanel({
   const [stockAmounts, setStockAmounts] = useState({});
   const [adminForm, setAdminForm] = useState({
     name: "",
+    email: "",
     phone: "",
     password: "",
   });
@@ -767,11 +769,20 @@ export default function AdminPanel({
               onSubmit={(event) => {
                 event.preventDefault();
                 onCreateAdmin(adminForm);
-                setAdminForm({ name: "", phone: "", password: "" });
+                setAdminForm({
+                  name: "",
+                  email: "",
+                  phone: "",
+                  password: "",
+                });
               }}
             >
               <h3>Yangi admin qo‘shish</h3>
-              <p>Ism, telefon raqam va parol bilan admin hisob yarating.</p>
+              <p>
+                {cloudMode
+                  ? "Emailga xavfsiz taklif yuboring. Admin parolni o‘zi o‘rnatadi."
+                  : "Ism, telefon raqam va parol bilan admin hisob yarating."}
+              </p>
               <label className="admin-field">
                 <span>Admin ismi</span>
                 <input
@@ -787,13 +798,30 @@ export default function AdminPanel({
                   }
                 />
               </label>
+              {cloudMode && (
+                <label className="admin-field">
+                  <span>Email</span>
+                  <input
+                    type="email"
+                    placeholder="admin@example.com"
+                    required
+                    value={adminForm.email}
+                    onChange={(event) =>
+                      setAdminForm((previous) => ({
+                        ...previous,
+                        email: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              )}
               <label className="admin-field">
                 <span>Telefon raqami</span>
                 <input
                   type="tel"
                   inputMode="tel"
                   placeholder="+998 90 123 45 67"
-                  required
+                  required={!cloudMode}
                   value={adminForm.phone}
                   onChange={(event) =>
                     setAdminForm((previous) => ({
@@ -803,24 +831,26 @@ export default function AdminPanel({
                   }
                 />
               </label>
-              <label className="admin-field">
-                <span>Parol</span>
-                <input
-                  type="password"
-                  placeholder="Kamida 6 ta belgi"
-                  minLength={6}
-                  required
-                  value={adminForm.password}
-                  onChange={(event) =>
-                    setAdminForm((previous) => ({
-                      ...previous,
-                      password: event.target.value,
-                    }))
-                  }
-                />
-              </label>
+              {!cloudMode && (
+                <label className="admin-field">
+                  <span>Parol</span>
+                  <input
+                    type="password"
+                    placeholder="Kamida 6 ta belgi"
+                    minLength={6}
+                    required
+                    value={adminForm.password}
+                    onChange={(event) =>
+                      setAdminForm((previous) => ({
+                        ...previous,
+                        password: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              )}
               <button className="btn" type="submit">
-                Admin qo‘shish
+                {cloudMode ? "Emailga taklif yuborish" : "Admin qo‘shish"}
               </button>
             </form>
 
@@ -835,7 +865,7 @@ export default function AdminPanel({
                       {admin.name}
                       <small>{admin.phone || "Telefon ko‘rsatilmagan"}</small>
                     </div>
-                    {admin.name?.trim().toLowerCase() === "abdulloh" ? (
+                    {admin.is_primary ? (
                       <b className="admin-role-badge">ASOSIY ADMIN</b>
                     ) : (
                       <div className="admin-row-actions">

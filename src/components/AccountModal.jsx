@@ -3,6 +3,7 @@ import Modal from "./Modal.jsx";
 
 const emptyForm = {
   name: "",
+  email: "",
   identity: "",
   phone: "",
   password: "",
@@ -17,6 +18,7 @@ export default function AccountModal({
   onRegister,
   onSignOut,
   onPromote,
+  supabaseEnabled,
 }) {
   const [mode, setMode] = useState("login");
   const [form, setForm] = useState(emptyForm);
@@ -28,6 +30,7 @@ export default function AccountModal({
         ? {
             ...emptyForm,
             name: currentUser.name,
+            email: currentUser.email || "",
             phone: currentUser.phone,
           }
         : emptyForm
@@ -71,7 +74,9 @@ export default function AccountModal({
               <hr />
               <h3 style={{ margin: "14px 0 8px" }}>⚙️ Admin hisoblari</h3>
               <p style={{ color: "var(--muted)", fontSize: 12, marginBottom: 8 }}>
-                Admin huquqi faqat ushbu brauzer xotirasida saqlanadi.
+                {supabaseEnabled
+                  ? "Admin huquqlari umumiy bazada himoyalanadi."
+                  : "Demo rejimida admin huquqi faqat shu brauzerda saqlanadi."}
               </p>
               <div id="adminList">
                 {users.map((user) => (
@@ -128,25 +133,35 @@ export default function AccountModal({
               />
             </>
           )}
-          {mode === "login" && (
+          {supabaseEnabled && (
             <input
-              autoComplete="username"
-              type="text"
-              placeholder="Ism"
+              autoComplete="email"
+              type="email"
+              placeholder="Email manzilingiz"
               required
-              value={form.name}
-              onChange={update("name")}
+              value={form.email}
+              onChange={update("email")}
             />
           )}
-          {mode === "login" && (
-            <input
-              autoComplete="tel"
-              type="tel"
-              placeholder="Telefon raqami"
-              required
-              value={form.phone}
-              onChange={update("phone")}
-            />
+          {!supabaseEnabled && mode === "login" && (
+            <>
+              <input
+                autoComplete="username"
+                type="text"
+                placeholder="Ism"
+                required
+                value={form.name}
+                onChange={update("name")}
+              />
+              <input
+                autoComplete="tel"
+                type="tel"
+                placeholder="Telefon raqami"
+                required
+                value={form.phone}
+                onChange={update("phone")}
+              />
+            </>
           )}
           <input
             autoComplete={mode === "login" ? "current-password" : "new-password"}
