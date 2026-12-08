@@ -52,6 +52,13 @@ SUPABASE MA’LUMOTLAR BAZASINI SOZLASH:
   Foydalanuvchilar yangi email hisob ochishi kerak; avvalgi ma’lumotlarni alohida
   eksport/import qilish lozim.
 
+SUPABASE MCP (IXTIYORIY):
+- Copilot CLI o‘rnatilgach, Supabase MCP serverini read-only rejimda qo‘shish:
+  `copilot mcp add --transport http supabase "https://mcp.supabase.com/mcp?project_ref=hmxpqrfrxyystxgrutoy&read_only=true&features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching%2Cfeedback%2Cnotebooks"`
+- Keyin `copilot -i /mcp` buyrug‘ini bajarib, ko‘rsatilgan autentifikatsiya
+  jarayonini yakunlang. Server sozlamalari shaxsiy Copilot konfiguratsiyasida
+  saqlanadi; MCP’dan foydalanish uchun Supabase hisobiga ruxsat kerak.
+
 MAHSULOTLAR:
 - Demo rejimida birinchi ishga tushganda namunaviy katalog localStorage’ga yoziladi.
 - Supabase rejimida migratsiya namunaviy mahsulotlarni bazaga qo‘shadi.
