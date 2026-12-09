@@ -1073,16 +1073,6 @@ export default function App() {
   }
 
   async function register(form) {
-    const name = form.name.trim();
-    const phone = form.phone.trim();
-    if (name.length < 2) {
-      setNotice("Ismingizni kiriting.");
-      return;
-    }
-    if (phone.replace(/\D/g, "").length < 7) {
-      setNotice("Telefon raqamini tekshiring.");
-      return;
-    }
     if (form.password.length < 6) {
       setNotice("Parol kamida 6 belgidan iborat bo‘lishi kerak.");
       return;
@@ -1096,7 +1086,7 @@ export default function App() {
       const { data, error } = await supabase.auth.signUp({
         email,
         password: form.password,
-        options: { data: { name, phone } },
+        options: { data: { name: email.split("@")[0], phone: "" } },
       });
       if (error) {
         setNotice(`Hisob yaratilmadi: ${error.message}`);
@@ -1109,6 +1099,16 @@ export default function App() {
           ? "Hisob yaratildi ✓"
           : "Email manzilingizga tasdiqlash havolasi yuborildi."
       );
+      return;
+    }
+    const name = form.name.trim();
+    const phone = form.phone.trim();
+    if (name.length < 2) {
+      setNotice("Ismingizni kiriting.");
+      return;
+    }
+    if (phone.replace(/\D/g, "").length < 7) {
+      setNotice("Telefon raqamini tekshiring.");
       return;
     }
     const phoneDigits = phone.replace(/\D/g, "");

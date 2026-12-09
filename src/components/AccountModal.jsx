@@ -174,7 +174,7 @@ export default function AccountModal({
         </div>
       ) : (
         <form className="f" onSubmit={submit}>
-          {mode === "register" && (
+          {mode === "register" && !supabaseEnabled && (
             <>
               <input
                 autoComplete="name"
