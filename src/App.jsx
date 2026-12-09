@@ -1156,6 +1156,30 @@ export default function App() {
     setNotice("Hisobdan chiqdingiz.");
   }
 
+  async function changePassword(password) {
+    if (!supabase || !authUser) {
+      setNotice("Parolni almashtirish uchun hisobga kiring.");
+      return false;
+    }
+
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) {
+        setNotice(`Parolni almashtirib bo‘lmadi: ${error.message}`);
+        return false;
+      }
+      setNotice("Parol muvaffaqiyatli almashtirildi ✓");
+      return true;
+    } catch (error) {
+      setNotice(
+        `Parolni almashtirib bo‘lmadi: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return false;
+    }
+  }
+
   async function promoteUser(id) {
     if (currentUser?.role !== "admin") return;
     if (isSupabaseConfigured) {
@@ -1770,6 +1794,7 @@ export default function App() {
         onLogin={login}
         onRegister={register}
         onSignOut={signOut}
+        onChangePassword={changePassword}
         onPromote={promoteUser}
       />
       <Modal

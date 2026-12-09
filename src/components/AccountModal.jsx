@@ -17,14 +17,22 @@ export default function AccountModal({
   onLogin,
   onRegister,
   onSignOut,
+  onChangePassword,
   onPromote,
   supabaseEnabled,
 }) {
   const [mode, setMode] = useState("login");
   const [form, setForm] = useState(emptyForm);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setNewPassword("");
+    setConfirmPassword("");
+    setPasswordError("");
     setForm(
       currentUser
         ? {
@@ -46,6 +54,25 @@ export default function AccountModal({
     event.preventDefault();
     if (mode === "register") onRegister(form);
     else onLogin(form);
+  };
+  const submitPassword = async (event) => {
+    event.preventDefault();
+    setPasswordError("");
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Yangi parollar mos kelmadi.");
+      return;
+    }
+
+    setPasswordSaving(true);
+    try {
+      const changed = await onChangePassword(newPassword);
+      if (changed) {
+        setNewPassword("");
+        setConfirmPassword("");
+      }
+    } finally {
+      setPasswordSaving(false);
+    }
   };
 
   return (
@@ -102,6 +129,39 @@ export default function AccountModal({
                 ))}
               </div>
             </div>
+          )}
+          {supabaseEnabled && (
+            <form className="f" onSubmit={submitPassword}>
+              <h3>Parolni almashtirish</h3>
+              <label htmlFor="new-password">Yangi parol (kamida 6 belgi)</label>
+              <input
+                id="new-password"
+                type="password"
+                autoComplete="new-password"
+                minLength={6}
+                required
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+              />
+              <label htmlFor="confirm-new-password">Yangi parolni takrorlang</label>
+              <input
+                id="confirm-new-password"
+                type="password"
+                autoComplete="new-password"
+                minLength={6}
+                required
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+              />
+              {passwordError && (
+                <p role="alert" style={{ color: "#e67e6e", fontSize: 12 }}>
+                  {passwordError}
+                </p>
+              )}
+              <button className="btn" type="submit" disabled={passwordSaving}>
+                {passwordSaving ? "Saqlanmoqda..." : "Parolni saqlash"}
+              </button>
+            </form>
           )}
           <button
             id="aOut"
