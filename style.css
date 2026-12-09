@@ -148,13 +148,29 @@
         background: var(--gold);
         color: var(--onGold);
       }
-      .text-size-button {
-        min-width: 46px;
-        font-size: 16px;
+      .text-size-controls {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--soft);
       }
-      .text-size-button span {
-        font-size: 10px;
-        margin-left: 2px;
+      .text-size-button {
+        min-width: 30px;
+        height: 32px;
+        padding: 0 7px;
+        font-size: 18px;
+      }
+      .text-size-button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .text-size-label {
+        padding: 0 3px;
+        font-size: 14px;
+        font-weight: 800;
       }
       .admin-order-badge {
         display: inline-grid;

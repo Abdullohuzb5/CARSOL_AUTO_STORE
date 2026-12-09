@@ -1570,15 +1570,57 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <button
-              className="ib text-size-button"
-              type="button"
-              aria-label={language === "en" ? "Increase text size" : language === "ru" ? "Увеличить текст" : "Yozuvlarni kattalashtirish"}
-              title={language === "en" ? "Increase text size" : language === "ru" ? "Увеличить текст" : "Yozuvlarni kattalashtirish"}
-              onClick={() => setTextScale((value) => value === 1 ? 1.15 : value === 1.15 ? 1.3 : 1)}
-            >
-              A<span>{textScale === 1 ? "+" : textScale === 1.15 ? "++" : "↺"}</span>
-            </button>
+            <div className="text-size-controls">
+              <button
+                className="ib text-size-button"
+                type="button"
+                aria-label={
+                  language === "en"
+                    ? "Decrease text size"
+                    : language === "ru"
+                      ? "Уменьшить текст"
+                      : "Yozuvni kichraytirish"
+                }
+                title={
+                  language === "en"
+                    ? "Decrease text size"
+                    : language === "ru"
+                      ? "Уменьшить текст"
+                      : "Yozuvni kichraytirish"
+                }
+                disabled={textScale === 1}
+                onClick={() =>
+                  setTextScale((value) => (value === 1.3 ? 1.15 : 1))
+                }
+              >
+                −
+              </button>
+              <span className="text-size-label" aria-hidden="true">A</span>
+              <button
+                className="ib text-size-button"
+                type="button"
+                aria-label={
+                  language === "en"
+                    ? "Increase text size"
+                    : language === "ru"
+                      ? "Увеличить текст"
+                      : "Yozuvni kattalashtirish"
+                }
+                title={
+                  language === "en"
+                    ? "Increase text size"
+                    : language === "ru"
+                      ? "Увеличить текст"
+                      : "Yozuvni kattalashtirish"
+                }
+                disabled={textScale === 1.3}
+                onClick={() =>
+                  setTextScale((value) => (value === 1 ? 1.15 : 1.3))
+                }
+              >
+                +
+              </button>
+            </div>
             <button
               className="ib account-button"
               type="button"
