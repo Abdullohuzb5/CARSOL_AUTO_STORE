@@ -15,7 +15,12 @@ export default function CartModal({
   return (
     <div className="cart-page" id="cartM">
       <header className="cart-header">
-        <button className="cart-back" type="button" onClick={onClose}>
+        <button
+          className="cart-back"
+          type="button"
+          aria-label="Saytga qaytish"
+          onClick={onClose}
+        >
           ← Saytga qaytish
         </button>
         <div>

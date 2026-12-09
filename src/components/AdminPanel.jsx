@@ -330,6 +330,7 @@ export default function AdminPanel({
           <button
             className="admin-close"
             type="button"
+            aria-label="Saytga qaytish"
             onClick={onClose}
           >
             ← Saytga qaytish

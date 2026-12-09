@@ -188,6 +188,7 @@ export default function App() {
   );
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(
     () => window.location.hash === "#cart"
   );
@@ -410,6 +411,7 @@ export default function App() {
       setAdminOpen(false);
       setSelectedProduct(null);
       setCartOpen(false);
+      setMobileMenuOpen(false);
       if (window.location.hash === "#cart") {
         window.history.replaceState(null, "", window.location.pathname);
       }
@@ -1407,12 +1409,34 @@ export default function App() {
           <a className="logo" href="#">
             CARSOL<span>.</span>AUTO
           </a>
-          <nav aria-label="Asosiy menyu">
-            <a href="#">Bosh sahifa</a>
-            <a href="#categories">Kategoriyalar</a>
-            <a href="#products">Mahsulotlar</a>
-            <a href="#contact">Aloqa</a>
+          <nav
+            id="site-nav"
+            className={mobileMenuOpen ? "mobile-open" : ""}
+            aria-label="Asosiy menyu"
+          >
+            <a href="#" onClick={() => setMobileMenuOpen(false)}>
+              Bosh sahifa
+            </a>
+            <a href="#categories" onClick={() => setMobileMenuOpen(false)}>
+              Kategoriyalar
+            </a>
+            <a href="#products" onClick={() => setMobileMenuOpen(false)}>
+              Mahsulotlar
+            </a>
+            <a href="#contact" onClick={() => setMobileMenuOpen(false)}>
+              Aloqa
+            </a>
           </nav>
+          <button
+            className="mobile-menu"
+            type="button"
+            aria-label={mobileMenuOpen ? "Menyuni yopish" : "Menyuni ochish"}
+            aria-controls="site-nav"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            {mobileMenuOpen ? "×" : "☰"}
+          </button>
           <div className="hact">
             <button
               className="ib account-button"
