@@ -6,10 +6,15 @@ const categoryNames = {
   paint: "AVTOKRASKA",
 };
 
-export default function ProductCard({ product, onAdd, onOpen }) {
+export default function ProductCard({ product, onAdd, onOpen, language = "uz" }) {
   const available = isAvailable(product);
   const hasDiscount = Number(product.oldPrice) > Number(product.price);
   const lowStock = product.qty > 0 && product.qty <= 5;
+  const copy = {
+    uz: { soldOut: "Tugagan", askPrice: "Narxini so‘rang", low: "Kam qoldi:", add: "+ Savatchaga", details: "ma’lumotlarini ko‘rish" },
+    en: { soldOut: "Sold out", askPrice: "Ask for price", low: "Low stock:", add: "+ Add to cart", details: "view details" },
+    ru: { soldOut: "Нет в наличии", askPrice: "Уточнить цену", low: "Мало осталось:", add: "+ В корзину", details: "посмотреть информацию" },
+  }[language];
 
   return (
     <article
@@ -23,7 +28,7 @@ export default function ProductCard({ product, onAdd, onOpen }) {
           onOpen(product);
         }
       }}
-      aria-label={`${product.name} ma’lumotlarini ko‘rish`}
+      aria-label={`${product.name} ${copy.details}`}
     >
       <div className="pi">
         {product.img ? (
@@ -32,7 +37,7 @@ export default function ProductCard({ product, onAdd, onOpen }) {
           <div className="em">{product.emoji || "📦"}</div>
         )}
         {!available ? (
-          <span className="badge">Tugagan</span>
+          <span className="badge">{copy.soldOut}</span>
         ) : (
           hasDiscount && (
             <span className="badge sale">
@@ -57,10 +62,10 @@ export default function ProductCard({ product, onAdd, onOpen }) {
               {formatMoney(product.price)}
             </>
           ) : (
-            "Narxini so‘rang"
+            copy.askPrice
           )}
         </div>
-        {lowStock && <div className="low">Kam qoldi: {product.qty} ta</div>}
+        {lowStock && <div className="low">{copy.low} {product.qty}</div>}
         <button
           className="btn ghost sm"
           type="button"
@@ -70,7 +75,7 @@ export default function ProductCard({ product, onAdd, onOpen }) {
             onAdd(product);
           }}
         >
-          + Savatchaga
+          {copy.add}
         </button>
       </div>
     </article>

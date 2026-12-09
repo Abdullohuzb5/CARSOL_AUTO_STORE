@@ -53,6 +53,12 @@
         font-family: Inter, Arial, sans-serif;
         transition: background 0.3s;
       }
+      html[data-text-scale="1.15"] body {
+        zoom: 1.15;
+      }
+      html[data-text-scale="1.3"] body {
+        zoom: 1.3;
+      }
       body::before {
         content: "";
         position: fixed;
@@ -117,6 +123,38 @@
         display: flex;
         gap: 8px;
         align-items: center;
+      }
+      .language-picker {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--soft);
+      }
+      .language-picker button {
+        min-width: 34px;
+        height: 32px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 900;
+      }
+      .language-picker button.active {
+        background: var(--gold);
+        color: var(--onGold);
+      }
+      .text-size-button {
+        min-width: 46px;
+        font-size: 16px;
+      }
+      .text-size-button span {
+        font-size: 10px;
+        margin-left: 2px;
       }
       .admin-order-badge {
         display: inline-grid;

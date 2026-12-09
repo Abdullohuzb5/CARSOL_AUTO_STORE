@@ -44,6 +44,76 @@ const EMPTY_SETTINGS = {
   heroText: "",
 };
 
+const UI = {
+  uz: {
+    home: "Bosh sahifa", categories: "Kategoriyalar", products: "Mahsulotlar",
+    contact: "Aloqa", login: "Kirish", openMenu: "Menyuni ochish",
+    closeMenu: "Menyuni yopish", theme: "Rang mavzusini almashtirish",
+    catalog: "Katalogni ko‘rish", categoryTitle: "Bizning mahsulotlar",
+    categoryIntro: "Avtomobilingiz uchun kerakli mahsulotlarni tanlang.",
+    categoriesSmall: "KATEGORIYALAR", shopSmall: "DO‘KON",
+    popular: "Ommabop mahsulotlar", shopIntro: "Mahsulotlarni qidiring yoki kategoriya bo‘yicha tanlang.",
+    search: "Mahsulot nomini qidiring...", all: "Hammasi", care: "Avtokosmetika",
+    paint: "Avtokraska", noProducts: "Mahsulot topilmadi.", emptyCatalog: "Katalogda hozircha mahsulot yo‘q.",
+    quality: "Sifatli mahsulot", qualityText: "Avtomobil parvarishi va bo‘yash uchun kerakli materiallar bir joyda.",
+    fast: "Tez buyurtma", fastText: "Savatchani to‘ldiring va buyurtmani WhatsApp yoki Telegram orqali yuboring.",
+    delivery: "Yetkazib berish", deliveryText: "Yetkazib berish mavjud. Shartlarni do‘kon bilan aniqlashtiring.",
+    deliveryAvailable: "Yetkazib berish mavjud", contactUs: "Bog‘lanish",
+    deliveryIntro: "Buyurtma va yetkazib berish shartlarini do‘kon bilan aniqlashtiring.",
+    contactTitle: "Biz bilan bog‘laning", address: "Manzil", phone: "Telefon",
+    deliveryLabel: "Yetkazib berish", available: "Mavjud", soon: "Tez orada",
+    hours: "Ish vaqti", shopTitle: "Bizning do‘kon",
+    shopText: "Mahsulotlar va buyurtmalar haqida ma’lumot olish uchun do‘konimizga tashrif buyuring.",
+    map: "Xaritada ko‘rish", rights: "Barcha huquqlar himoyalangan.",
+    productDetailAdd: "+ Savatchaga qo‘shish", askPrice: "Narxini so‘rang",
+    inStock: "Omborda:", unavailable: "Hozirda mavjud emas",
+  },
+  en: {
+    home: "Home", categories: "Categories", products: "Products", contact: "Contact",
+    login: "Sign in", openMenu: "Open menu", closeMenu: "Close menu",
+    theme: "Switch color theme", catalog: "View catalog", categoryTitle: "Our products",
+    categoryIntro: "Choose the products you need for your vehicle.",
+    categoriesSmall: "CATEGORIES", shopSmall: "SHOP", popular: "Popular products",
+    shopIntro: "Search for products or choose by category.",
+    search: "Search product name...", all: "All", care: "Car care", paint: "Car paint",
+    noProducts: "No products found.", emptyCatalog: "There are no products in the catalog yet.",
+    quality: "Quality products", qualityText: "Everything you need for vehicle care and painting in one place.",
+    fast: "Fast ordering", fastText: "Fill your cart and send the order through WhatsApp or Telegram.",
+    delivery: "Delivery", deliveryText: "Delivery is available. Confirm the details with the store.",
+    deliveryAvailable: "Delivery available", contactUs: "Contact us",
+    deliveryIntro: "Confirm the order and delivery details with the store.",
+    contactTitle: "Contact us", address: "Address", phone: "Phone",
+    deliveryLabel: "Delivery", available: "Available", soon: "Coming soon",
+    hours: "Opening hours", shopTitle: "Our store",
+    shopText: "Visit our store for product and order information.",
+    map: "View on map", rights: "All rights reserved.",
+    productDetailAdd: "+ Add to cart", askPrice: "Ask for price",
+    inStock: "In stock:", unavailable: "Currently unavailable",
+  },
+  ru: {
+    home: "Главная", categories: "Категории", products: "Товары", contact: "Контакты",
+    login: "Войти", openMenu: "Открыть меню", closeMenu: "Закрыть меню",
+    theme: "Переключить тему", catalog: "Посмотреть каталог", categoryTitle: "Наши товары",
+    categoryIntro: "Выберите необходимые товары для вашего автомобиля.",
+    categoriesSmall: "КАТЕГОРИИ", shopSmall: "МАГАЗИН", popular: "Популярные товары",
+    shopIntro: "Найдите товары или выберите по категории.",
+    search: "Поиск по названию...", all: "Все", care: "Автокосметика", paint: "Автокраска",
+    noProducts: "Товары не найдены.", emptyCatalog: "В каталоге пока нет товаров.",
+    quality: "Качественные товары", qualityText: "Все необходимое для ухода и покраски автомобиля в одном месте.",
+    fast: "Быстрый заказ", fastText: "Заполните корзину и отправьте заказ через WhatsApp или Telegram.",
+    delivery: "Доставка", deliveryText: "Доставка доступна. Уточните условия в магазине.",
+    deliveryAvailable: "Доставка доступна", contactUs: "Связаться",
+    deliveryIntro: "Уточните условия заказа и доставки в магазине.",
+    contactTitle: "Свяжитесь с нами", address: "Адрес", phone: "Телефон",
+    deliveryLabel: "Доставка", available: "Доступна", soon: "Скоро",
+    hours: "Время работы", shopTitle: "Наш магазин",
+    shopText: "Посетите наш магазин для получения информации о товарах и заказах.",
+    map: "Посмотреть на карте", rights: "Все права защищены.",
+    productDetailAdd: "+ Добавить в корзину", askPrice: "Уточнить цену",
+    inStock: "В наличии:", unavailable: "Сейчас нет в наличии",
+  },
+};
+
 function loadInitialState() {
   const errors = [];
   const load = (key, fallback) => {
@@ -162,6 +232,15 @@ function orderMessage(order) {
 
 export default function App() {
   const [initial] = useState(loadInitialState);
+  const [language, setLanguage] = useState(() => {
+    const saved = window.localStorage.getItem("carsol-language");
+    return ["uz", "en", "ru"].includes(saved) ? saved : "uz";
+  });
+  const [textScale, setTextScale] = useState(() => {
+    const saved = Number(window.localStorage.getItem("carsol-text-scale"));
+    return [1, 1.15, 1.3].includes(saved) ? saved : 1;
+  });
+  const t = (key) => UI[language][key] || UI.uz[key] || key;
   const [products, setProducts] = useState(
     isSupabaseConfigured ? [] : initial.products
   );
@@ -208,6 +287,17 @@ export default function App() {
   const orderCountRef = useRef(initial.orders.length);
   const orderSubmittingRef = useRef(false);
   const catalogChannelRef = useRef(null);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dataset.textScale = String(textScale);
+    window.localStorage.setItem("carsol-language", language);
+  }, [language]);
+
+  useEffect(() => {
+    document.documentElement.dataset.textScale = String(textScale);
+    window.localStorage.setItem("carsol-text-scale", String(textScale));
+  }, [textScale]);
 
   useEffect(() => {
     if (!supabase) return undefined;
@@ -1362,6 +1452,7 @@ export default function App() {
     return (
       <CartModal
         open
+        language={language}
         onClose={() => {
           window.history.replaceState(null, "", window.location.pathname);
           setCartOpen(false);
@@ -1439,22 +1530,22 @@ export default function App() {
             aria-label="Asosiy menyu"
           >
             <a href="#" onClick={() => setMobileMenuOpen(false)}>
-              Bosh sahifa
+              {t("home")}
             </a>
             <a href="#categories" onClick={() => setMobileMenuOpen(false)}>
-              Kategoriyalar
+              {t("categories")}
             </a>
             <a href="#products" onClick={() => setMobileMenuOpen(false)}>
-              Mahsulotlar
+              {t("products")}
             </a>
             <a href="#contact" onClick={() => setMobileMenuOpen(false)}>
-              Aloqa
+              {t("contact")}
             </a>
           </nav>
           <button
             className="mobile-menu"
             type="button"
-            aria-label={mobileMenuOpen ? "Menyuni yopish" : "Menyuni ochish"}
+            aria-label={mobileMenuOpen ? t("closeMenu") : t("openMenu")}
             aria-controls="site-nav"
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((open) => !open)}
@@ -1462,12 +1553,38 @@ export default function App() {
             {mobileMenuOpen ? "×" : "☰"}
           </button>
           <div className="hact">
+            <div className="language-picker" aria-label="Til / Language / Язык">
+              {[
+                ["uz", "UZ"],
+                ["en", "EN"],
+                ["ru", "RU"],
+              ].map(([value, label]) => (
+                <button
+                  type="button"
+                  key={value}
+                  className={language === value ? "active" : ""}
+                  aria-pressed={language === value}
+                  onClick={() => setLanguage(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              className="ib text-size-button"
+              type="button"
+              aria-label={language === "en" ? "Increase text size" : language === "ru" ? "Увеличить текст" : "Yozuvlarni kattalashtirish"}
+              title={language === "en" ? "Increase text size" : language === "ru" ? "Увеличить текст" : "Yozuvlarni kattalashtirish"}
+              onClick={() => setTextScale((value) => value === 1 ? 1.15 : value === 1.15 ? 1.3 : 1)}
+            >
+              A<span>{textScale === 1 ? "+" : textScale === 1.15 ? "++" : "↺"}</span>
+            </button>
             <button
               className="ib account-button"
               type="button"
               onClick={() => setAccountOpen(true)}
             >
-              👤 {currentUser ? currentUser.name.split(" ")[0] : "Kirish"}
+              👤 {currentUser ? currentUser.name.split(" ")[0] : t("login")}
             </button>
             {currentUser?.role === "admin" && (
               <button
@@ -1521,15 +1638,23 @@ export default function App() {
             <div>
               <div className="tag">PREMIUM AUTO STORE</div>
               <h1>
-                AVTO DUNYOSIDA{" "}
-                <span>{settings.slogan || "SIFAT MUHIM."}</span>
+                {language === "en"
+                  ? "QUALITY "
+                  : language === "ru"
+                    ? "КАЧЕСТВО "
+                    : "AVTO DUNYOSIDA "}
+                  <span>{settings.slogan || (language === "en" ? "QUALITY MATTERS." : language === "ru" ? "КАЧЕСТВО ВАЖНО." : "SIFAT MUHIM.")}</span>
               </h1>
               <p>
                 {settings.heroText ||
-                  "Avtokosmetika, avtokraska va avtomobil parvarishi mahsulotlari. Barcha kerakli mahsulotlar bir joyda — Sergeli avto bozorda."}
+                  (language === "en"
+                    ? "Car cosmetics, car paint and vehicle care products. All essential products in one place — Sergeli auto market."
+                    : language === "ru"
+                      ? "Автокосметика, автокраска и товары для ухода за автомобилем. Все необходимые товары в одном месте — автобазар Сергели."
+                      : "Avtokosmetika, avtokraska va avtomobil parvarishi mahsulotlari. Barcha kerakli mahsulotlar bir joyda — Sergeli avto bozorda.")}
               </p>
               <a href="#products" className="btn">
-                Katalogni ko‘rish →
+                {t("catalog")} →
               </a>
             </div>
             <svg
@@ -1575,9 +1700,9 @@ export default function App() {
         <section id="categories">
           <div className="container">
             <div className="st">
-              <small>KATEGORIYALAR</small>
-              <h2>Bizning mahsulotlar</h2>
-              <p>Avtomobilingiz uchun kerakli mahsulotlarni tanlang.</p>
+              <small>{t("categoriesSmall")}</small>
+              <h2>{t("categoryTitle")}</h2>
+              <p>{t("categoryIntro")}</p>
             </div>
             <div className="cats">
               <a
@@ -1587,8 +1712,8 @@ export default function App() {
               >
                 <span className="big">🧴</span>
                 <div>
-                  <h3>Avtokosmetika</h3>
-                  <p>Parvarish va tozalash mahsulotlari →</p>
+                  <h3>{t("care")}</h3>
+                  <p>{language === "en" ? "Care and cleaning products" : language === "ru" ? "Средства ухода и очистки" : "Parvarish va tozalash mahsulotlari"} →</p>
                 </div>
               </a>
               <a
@@ -1598,8 +1723,8 @@ export default function App() {
               >
                 <span className="big">🎨</span>
                 <div>
-                  <h3>Avtokraska</h3>
-                  <p>Bo‘yoq va boshqa materiallar →</p>
+                  <h3>{t("paint")}</h3>
+                  <p>{language === "en" ? "Paint and other materials" : language === "ru" ? "Краска и другие материалы" : "Bo‘yoq va boshqa materiallar"} →</p>
                 </div>
               </a>
             </div>
@@ -1609,9 +1734,9 @@ export default function App() {
         <section id="products" style={{ paddingTop: 0 }}>
           <div className="container">
             <div className="st">
-              <small>DO‘KON</small>
-              <h2>Ommabop mahsulotlar</h2>
-              <p>Mahsulotlarni qidiring yoki kategoriya bo‘yicha tanlang.</p>
+              <small>{t("shopSmall")}</small>
+              <h2>{t("popular")}</h2>
+              <p>{t("shopIntro")}</p>
             </div>
             <div className="bar">
               <div className="sb">
@@ -1621,15 +1746,15 @@ export default function App() {
                   id="q"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Mahsulot nomini qidiring..."
-                  aria-label="Mahsulotlarni qidirish"
+                  placeholder={t("search")}
+                  aria-label={t("search")}
                 />
               </div>
               <div className="fl">
                 {[
-                  ["all", "Hammasi"],
-                  ["care", "Avtokosmetika"],
-                  ["paint", "Avtokraska"],
+                  ["all", t("all")],
+                  ["care", t("care")],
+                  ["paint", t("paint")],
                 ].map(([value, label]) => (
                   <button
                     className={`fb${filter === value ? " on" : ""}`}
@@ -1648,6 +1773,7 @@ export default function App() {
                   <ProductCard
                     key={product.id}
                     product={product}
+                    language={language}
                     onAdd={addToCart}
                     onOpen={setSelectedProduct}
                   />
@@ -1655,8 +1781,8 @@ export default function App() {
               ) : (
                 <p className="empty">
                   {products.length
-                    ? "Mahsulot topilmadi."
-                    : "Katalogda hozircha mahsulot yo‘q."}
+                    ? t("noProducts")
+                    : t("emptyCatalog")}
                 </p>
               )}
             </div>
@@ -1668,26 +1794,18 @@ export default function App() {
             <div className="why">
               <div className="w">
                 <b>✅</b>
-                <h3>Sifatli mahsulot</h3>
-                <p>
-                  Avtomobil parvarishi va bo‘yash uchun kerakli materiallar bir
-                  joyda.
-                </p>
+                <h3>{t("quality")}</h3>
+                <p>{t("qualityText")}</p>
               </div>
               <div className="w">
                 <b>💬</b>
-                <h3>Tez buyurtma</h3>
-                <p>
-                  Savatchani to‘ldiring va buyurtmani WhatsApp yoki Telegram
-                  orqali yuboring.
-                </p>
+                <h3>{t("fast")}</h3>
+                <p>{t("fastText")}</p>
               </div>
               <div className="w">
                 <b>🚛</b>
-                <h3>Yetkazib berish</h3>
-                <p>
-                  Yetkazib berish mavjud. Shartlarni do‘kon bilan aniqlashtiring.
-                </p>
+                <h3>{t("delivery")}</h3>
+                <p>{t("deliveryText")}</p>
               </div>
             </div>
           </div>
@@ -1700,14 +1818,11 @@ export default function App() {
                 <div className="tag" style={{ color: "#d6ad62" }}>
                   DELIVERY SERVICE
                 </div>
-                <h2>Yetkazib berish mavjud 🚛</h2>
-                <p>
-                  Buyurtma va yetkazib berish shartlarini do‘kon bilan
-                  aniqlashtiring.
-                </p>
+                <h2>{t("deliveryAvailable")} 🚛</h2>
+                <p>{t("deliveryIntro")}</p>
               </div>
               <a href="#contact" className="btn">
-                Bog‘lanish →
+                {t("contactUs")} →
               </a>
             </div>
           </div>
@@ -1717,25 +1832,25 @@ export default function App() {
           <div className="container">
             <div className="st">
               <small>CONTACT</small>
-              <h2>Biz bilan bog‘laning</h2>
+              <h2>{t("contactTitle")}</h2>
             </div>
             <div className="cb">
               <div className="ci">
                 <h3>CARSOL AUTO</h3>
                 <p>
-                  📍 <strong>Manzil:</strong>
+                  📍 <strong>{t("address")}:</strong>
                   <br />
                   {settings.addr || "Toshkent, Sergeli avto bozor D-12"}
                 </p>
                 <p>
-                  📞 <strong>Telefon:</strong>
+                  📞 <strong>{t("phone")}:</strong>
                   <br />
-                  {phoneDigits ? `+${phoneDigits}` : "Tez orada"}
+                  {phoneDigits ? `+${phoneDigits}` : t("soon")}
                 </p>
-                <p>🚛 <strong>Yetkazib berish:</strong><br />Mavjud</p>
+                <p>🚛 <strong>{t("deliveryLabel")}:</strong><br />{t("available")}</p>
                 {settings.hours && (
                   <p>
-                    🕘 <strong>Ish vaqti:</strong>
+                    🕘 <strong>{t("hours")}:</strong>
                     <br />
                     {settings.hours}
                   </p>
@@ -1761,18 +1876,15 @@ export default function App() {
                 )}
               </div>
               <div className="ci">
-                <h3>Bizning do‘kon</h3>
-                <p>
-                  Mahsulotlar va buyurtmalar haqida ma’lumot olish uchun
-                  do‘konimizga tashrif buyuring.
-                </p>
+                <h3>{t("shopTitle")}</h3>
+                <p>{t("shopText")}</p>
                 <a
                   className="btn"
                   target="_blank"
                   rel="noopener noreferrer"
                   href={mapUrl}
                 >
-                  Xaritada ko‘rish ↗
+                  {t("map")} ↗
                 </a>
               </div>
             </div>
@@ -1781,7 +1893,7 @@ export default function App() {
       </main>
       <footer>
         <div className="container">
-          © {new Date().getFullYear()} CARSOL AUTO. Barcha huquqlar himoyalangan.
+          © {new Date().getFullYear()} CARSOL AUTO. {t("rights")}
         </div>
       </footer>
 
@@ -1820,12 +1932,12 @@ export default function App() {
               <div className="product-detail-price">
                 {selectedProduct.price > 0
                   ? formatMoney(selectedProduct.price)
-                  : "Narxini so‘rang"}
+                  : t("askPrice")}
               </div>
               <div className="product-detail-stock">
                 {isAvailable(selectedProduct)
-                  ? `Omborda: ${selectedProduct.qty} ta`
-                  : "Hozirda mavjud emas"}
+                  ? `${t("inStock")} ${selectedProduct.qty}`
+                  : t("unavailable")}
               </div>
               <button
                 className="btn"
@@ -1836,7 +1948,7 @@ export default function App() {
                   setSelectedProduct(null);
                 }}
               >
-                + Savatchaga qo‘shish
+                {t("productDetailAdd")}
               </button>
             </div>
           </div>
