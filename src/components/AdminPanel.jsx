@@ -186,6 +186,7 @@ export default function AdminPanel({
   onSaveSettings,
   onExport,
   onPromoteUser,
+  onRankChange,
   onCreateAdmin,
   onDeleteAdmin,
   cloudMode,
@@ -698,18 +699,49 @@ export default function AdminPanel({
               customers[phone] = customer;
               return customers;
             }, {})
-          ).map((customer) => (
-            <div className="adm-it" key={customer.phone}>
-              <div className="th">👤</div>
-              <div className="nm">
-                {customer.name} · {customer.phone}
-                <small>
-                  {customer.count} ta buyurtma ·{" "}
-                  {formatMoney(customer.total) || "—"}
-                </small>
+          ).map((customer) => {
+            const profile = users.find(
+              (user) => String(user.phone || "").replace(/\D/g, "") ===
+                String(customer.phone).replace(/\D/g, "")
+            );
+            const rank = profile?.rank || (
+              customer.total >= 5000000
+                ? "vip"
+                : customer.total >= 1000000
+                ? "premium"
+                : "standard"
+            );
+            return (
+              <div className="adm-it" key={customer.phone}>
+                <div className="th">👤</div>
+                <div className="nm">
+                  {customer.name} · {customer.phone}
+                  <small>
+                    {customer.count} ta buyurtma ·{" "}
+                    {formatMoney(customer.total) || "—"}
+                  </small>
+                </div>
+                {profile ? (
+                  <select
+                    className={`rank-select rank-${rank}`}
+                    aria-label={`${customer.name} darajasi`}
+                    value={rank}
+                    onChange={(event) =>
+                      onRankChange(profile.id, event.target.value)
+                    }
+                  >
+                    <option value="standard">Standard</option>
+                    <option value="premium">Premium</option>
+                    <option value="vip">VIP</option>
+                  </select>
+                ) : (
+                  <b className={`member-rank rank-${rank}`}>
+                    {rank === "vip" ? "VIP" : rank === "premium" ? "PREMIUM" : "STANDARD"}
+                  </b>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
           {!orders.length && <p className="empty">Mijozlar hozircha yo‘q.</p>}
         </div>
       )}
@@ -895,6 +927,18 @@ export default function AdminPanel({
                           {user.name}
                           <small>{user.phone || "Telefon ko‘rsatilmagan"}</small>
                         </div>
+                        <select
+                          className={`rank-select rank-${user.rank || "standard"}`}
+                          aria-label={`${user.name} darajasi`}
+                          value={user.rank || "standard"}
+                          onChange={(event) =>
+                            onRankChange(user.id, event.target.value)
+                          }
+                        >
+                          <option value="standard">Standard</option>
+                          <option value="premium">Premium</option>
+                          <option value="vip">VIP</option>
+                        </select>
                         <button
                           className="btn ghost sm"
                           type="button"

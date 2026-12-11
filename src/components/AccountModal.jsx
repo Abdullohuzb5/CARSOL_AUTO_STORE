@@ -19,6 +19,7 @@ export default function AccountModal({
   onSignOut,
   onChangePassword,
   onPromote,
+  onRankChange,
   supabaseEnabled,
 }) {
   const [mode, setMode] = useState("login");
@@ -95,6 +96,9 @@ export default function AccountModal({
               <small>{currentUser.phone}</small>
               {currentUser.address && <small>{currentUser.address}</small>}
             </div>
+            <b className={`member-rank rank-${currentUser.rank || "standard"}`}>
+              {(currentUser.rank || "standard").toUpperCase()}
+            </b>
           </div>
           {currentUser.role === "admin" && (
             <div id="adminTools">
@@ -117,13 +121,27 @@ export default function AccountModal({
                     {user.role === "admin" ? (
                       <b>ADMIN</b>
                     ) : (
-                      <button
-                        className="btn ghost sm"
-                        type="button"
-                        onClick={() => onPromote(user.id)}
-                      >
-                        Admin qilish
-                      </button>
+                      <div className="account-user-actions">
+                        <select
+                          className={`rank-select rank-${user.rank || "standard"}`}
+                          aria-label={`${user.name} darajasi`}
+                          value={user.rank || "standard"}
+                          onChange={(event) =>
+                            onRankChange(user.id, event.target.value)
+                          }
+                        >
+                          <option value="standard">Standard</option>
+                          <option value="premium">Premium</option>
+                          <option value="vip">VIP</option>
+                        </select>
+                        <button
+                          className="btn ghost sm"
+                          type="button"
+                          onClick={() => onPromote(user.id)}
+                        >
+                          Admin qilish
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}

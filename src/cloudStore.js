@@ -132,26 +132,46 @@ export async function removeOrder(id) {
 export async function fetchProfile(id) {
   const { data, error } = await requireSupabase()
     .from("profiles")
-    .select("id, name, email, phone, address, role, is_primary")
+    .select("id, name, email, phone, address, role, member_rank, is_primary")
     .eq("id", id)
     .single();
   throwOnError(error);
-  return data;
+  return data ? normalizeProfile(data) : data;
 }
 
 export async function fetchProfiles() {
   const { data, error } = await requireSupabase()
     .from("profiles")
-    .select("id, name, email, phone, address, role, is_primary")
+    .select("id, name, email, phone, address, role, member_rank, is_primary")
     .order("created_at", { ascending: true });
   throwOnError(error);
-  return data || [];
+  return (data || []).map(normalizeProfile);
+}
+
+function normalizeProfile(profile) {
+  return {
+    ...profile,
+    rank: ["premium", "vip"].includes(profile.member_rank)
+      ? profile.member_rank
+      : "standard",
+  };
 }
 
 export async function updateProfileRole(id, role) {
   const { error } = await requireSupabase()
     .from("profiles")
     .update({ role })
+    .eq("id", id);
+  throwOnError(error);
+}
+
+export async function updateProfileRank(id, rank) {
+  if (!["standard", "premium", "vip"].includes(rank)) {
+    throw new Error("Noto‘g‘ri mijoz darajasi.");
+  }
+  const { error } = await requireSupabase()
+    .from("profiles")
+    .update({ member_rank: rank })
     .eq("id", id);
   throwOnError(error);
 }

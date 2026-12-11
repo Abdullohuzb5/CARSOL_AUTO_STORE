@@ -17,6 +17,7 @@ import {
   saveSettings as saveCloudSettings,
   updateOrder,
   updateProfileRole,
+  updateProfileRank,
 } from "./cloudStore.js";
 import {
   createProductCode,
@@ -166,6 +167,9 @@ function loadInitialState() {
       phone: String(user.phone || user.p || ""),
       address: user.address || user.a || "",
       role: user.role === "admin" ? "admin" : "user",
+      rank: ["premium", "vip"].includes(user.rank)
+        ? user.rank
+        : "standard",
     });
   });
   return {
@@ -182,6 +186,9 @@ function loadInitialState() {
           email: savedProfile.email || "",
           phone: savedProfile.phone || savedProfile.p || "",
           address: savedProfile.address || savedProfile.a || "",
+          rank: ["premium", "vip"].includes(savedProfile.rank)
+            ? savedProfile.rank
+            : "standard",
         }
       : null,
     settings: {
@@ -1270,6 +1277,42 @@ export default function App() {
     }
   }
 
+  async function changeUserRank(id, rank) {
+    if (currentUser?.role !== "admin") return;
+    if (!["standard", "premium", "vip"].includes(rank)) return;
+    if (isSupabaseConfigured) {
+      try {
+        await updateProfileRank(id, rank);
+        setUsers((previous) =>
+          previous.map((user) =>
+            user.id === id ? { ...user, rank } : user
+          )
+        );
+        setNotice(
+          rank === "vip"
+            ? "Foydalanuvchi VIP darajasiga o'tkazildi ✓"
+            : rank === "premium"
+            ? "Foydalanuvchi Premium darajasiga o'tkazildi ✓"
+            : "Foydalanuvchi Standard darajasiga qaytarildi ✓"
+        );
+      } catch (error) {
+        setNotice(
+          `Daraja o‘zgartirilmadi: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+      return;
+    }
+    const nextUsers = users.map((user) =>
+      user.id === id ? { ...user, rank } : user
+    );
+    if (persist(STORAGE_KEYS.users, nextUsers, "Mijoz darajasi saqlanmadi")) {
+      setUsers(nextUsers);
+      setNotice("Mijoz darajasi yangilandi ✓");
+    }
+  }
+
   async function promoteUser(id) {
     if (currentUser?.role !== "admin") return;
     if (isSupabaseConfigured) {
@@ -1499,6 +1542,7 @@ export default function App() {
             onSaveSettings={saveSettings}
             onExport={exportOrders}
             onPromoteUser={promoteUser}
+            onRankChange={changeUserRank}
             onCreateAdmin={createAdmin}
             onDeleteAdmin={deleteAdmin}
             cloudMode={isSupabaseConfigured}
@@ -1950,6 +1994,7 @@ export default function App() {
         onSignOut={signOut}
         onChangePassword={changePassword}
         onPromote={promoteUser}
+        onRankChange={changeUserRank}
       />
       <Modal
         id="productDetailM"
