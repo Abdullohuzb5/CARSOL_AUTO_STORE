@@ -1995,6 +1995,7 @@ export default function App() {
         onChangePassword={changePassword}
         onPromote={promoteUser}
         onRankChange={changeUserRank}
+        settings={settings}
       />
       <Modal
         id="productDetailM"

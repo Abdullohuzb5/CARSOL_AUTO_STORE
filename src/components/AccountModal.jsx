@@ -21,6 +21,7 @@ export default function AccountModal({
   onPromote,
   onRankChange,
   supabaseEnabled,
+  settings,
 }) {
   const [mode, setMode] = useState("login");
   const [form, setForm] = useState(emptyForm);
@@ -48,6 +49,52 @@ export default function AccountModal({
   }, [open, currentUser]);
 
   if (!open) return null;
+
+  const rankPlans = [
+    {
+      id: "standard",
+      name: "Standard",
+      price: "Bepul",
+      icon: "👤",
+      benefits: ["Do‘kon narxlari", "Standart buyurtma", "Onlayn katalog"],
+    },
+    {
+      id: "premium",
+      name: "Premium",
+      price: "50 000 so‘m",
+      icon: "💎",
+      benefits: [
+        "5% doimiy chegirma",
+        "Alohida aksiya va sovg‘alar",
+        "Navbatdan ustunlik",
+        "Premium mahsulotlar",
+      ],
+    },
+    {
+      id: "vip",
+      name: "VIP",
+      price: "125 000 so‘m",
+      icon: "👑",
+      benefits: [
+        "12% doimiy chegirma",
+        "VIP aksiyalar va sovg‘alar",
+        "Birinchi navbat va shaxsiy maslahat",
+        "Bepul yetkazib berish",
+        "VIP faqat maxsus mahsulotlar",
+      ],
+    },
+  ];
+  const waPhone = String(settings?.wa || settings?.phone || "").replace(/\D/g, "");
+  const membershipLink = (rank) => {
+    const text = encodeURIComponent(
+      `Assalomu alaykum! CARSOL AUTO ${rank.name} a’zoligiga obuna bo‘lishni xohlayman. Hozirgi darajam: ${(
+        currentUser?.rank || "standard"
+      ).toUpperCase()}`
+    );
+    return waPhone
+      ? `https://wa.me/${waPhone}?text=${text}`
+      : `https://wa.me/?text=${text}`;
+  };
 
   const update = (key) => (event) =>
     setForm((previous) => ({ ...previous, [key]: event.target.value }));
@@ -99,6 +146,53 @@ export default function AccountModal({
             <b className={`member-rank rank-${currentUser.rank || "standard"}`}>
               {(currentUser.rank || "standard").toUpperCase()}
             </b>
+          </div>
+          <div className="membership-section">
+            <div className="membership-heading">
+              <div>
+                <small>A’ZOLIK DARAJALARI</small>
+                <h3>CARSOL Premium Club</h3>
+              </div>
+              <span className="membership-live">Mavjud</span>
+            </div>
+            <div className="rank-plans">
+              {rankPlans.map((plan) => {
+                const active = (currentUser.rank || "standard") === plan.id;
+                return (
+                  <div
+                    className={`rank-plan rank-${plan.id}${active ? " active" : ""}`}
+                    key={plan.id}
+                  >
+                    <div className="rank-plan-title">
+                      <span>{plan.icon}</span>
+                      <div>
+                        <strong>{plan.name}</strong>
+                        <small>{plan.price}</small>
+                      </div>
+                    </div>
+                    <ul>
+                      {plan.benefits.map((benefit) => (
+                        <li key={benefit}>✓ {benefit}</li>
+                      ))}
+                    </ul>
+                    {plan.id === "standard" ? (
+                      <b className="rank-plan-status">
+                        {active ? "Joriy daraja" : "Asosiy daraja"}
+                      </b>
+                    ) : (
+                      <a
+                        className="btn rank-plan-button"
+                        href={membershipLink(plan)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {active ? "Joriy daraja" : `${plan.name}ga o‘tish`}
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
           {currentUser.role === "admin" && (
             <div id="adminTools">

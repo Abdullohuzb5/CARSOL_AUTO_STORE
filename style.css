@@ -1577,6 +1577,218 @@
         gap: 8px;
       }
 
+      .membership-section {
+        padding: 14px;
+        border: 1px solid rgba(214, 173, 98, 0.18);
+        border-radius: 16px;
+        background:
+          radial-gradient(circle at 90% 10%, rgba(214, 173, 98, 0.12), transparent 45%),
+          #17171d;
+      }
+
+      .membership-heading,
+      .membership-admin-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .membership-heading small,
+      .membership-admin-banner small {
+        color: var(--gold);
+        font-size: 9px;
+        letter-spacing: 2.5px;
+        font-weight: 900;
+      }
+
+      .membership-heading h3,
+      .membership-admin-banner h3 {
+        margin-top: 3px;
+        color: #fff;
+      }
+
+      .membership-live {
+        padding: 6px 9px;
+        border: 1px solid rgba(214, 173, 98, 0.35);
+        border-radius: 999px;
+        color: #d6ad62;
+        font-size: 10px;
+        font-weight: 900;
+      }
+
+      .rank-plans {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .rank-plan {
+        min-width: 0;
+        padding: 12px;
+        border: 1px solid #34343d;
+        border-radius: 14px;
+        background: #1c1c23;
+        transition: 0.3s ease;
+      }
+
+      .rank-plan.active {
+        transform: translateY(-3px);
+        border-color: rgba(214, 173, 98, 0.72);
+        box-shadow: 0 12px 28px rgba(214, 173, 98, 0.12);
+      }
+
+      .rank-plan.rank-vip {
+        border-color: rgba(255, 221, 112, 0.42);
+        background:
+          linear-gradient(145deg, rgba(255, 221, 112, 0.09), transparent 55%),
+          #1c1c23;
+      }
+
+      .rank-plan-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .rank-plan-title > span {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border-radius: 50%;
+        background: #292932;
+        font-size: 17px;
+      }
+
+      .rank-plan-title div {
+        display: grid;
+        gap: 2px;
+      }
+
+      .rank-plan-title strong {
+        color: #fff;
+        font-size: 13px;
+      }
+
+      .rank-plan-title small {
+        color: #d6ad62;
+        font-size: 11px;
+      }
+
+      .rank-plan ul {
+        min-height: 104px;
+        margin: 10px 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .rank-plan li {
+        margin: 5px 0;
+        color: #c7c7d0;
+        font-size: 10px;
+        line-height: 1.35;
+      }
+
+      .rank-plan-button,
+      .rank-plan-status {
+        width: 100%;
+        min-height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        text-align: center;
+        font-size: 11px;
+      }
+
+      .rank-plan-status {
+        border: 1px solid #383840;
+        color: #aaaab4;
+      }
+
+      .membership-admin-banner,
+      .membership-admin-benefits {
+        margin-bottom: 14px;
+        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background:
+          linear-gradient(135deg, rgba(214, 173, 98, 0.09), transparent 70%),
+          var(--bg);
+      }
+
+      .membership-admin-banner h3 {
+        color: var(--text);
+      }
+
+      .membership-admin-prices {
+        display: flex;
+        gap: 8px;
+      }
+
+      .membership-admin-prices b {
+        display: grid;
+        gap: 2px;
+        min-width: 112px;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        text-align: center;
+      }
+
+      .membership-admin-prices b span {
+        font-size: 10px;
+      }
+
+      .membership-admin-benefits {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .membership-admin-benefits div {
+        display: grid;
+        gap: 4px;
+        color: var(--text);
+        font-size: 12px;
+      }
+
+      .membership-admin-benefits span {
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      #accM .panel {
+        width: min(760px, 94%);
+      }
+
+      @media (max-width: 700px) {
+        .rank-plans,
+        .membership-admin-benefits {
+          grid-template-columns: 1fr;
+        }
+
+        .rank-plan ul {
+          min-height: 0;
+        }
+
+        .membership-admin-banner {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .membership-admin-prices {
+          width: 100%;
+        }
+
+        .membership-admin-prices b {
+          flex: 1;
+          min-width: 0;
+        }
+      }
+
       .btn.danger {
         border: 1px solid #b84b4b;
         background: #b84b4b;

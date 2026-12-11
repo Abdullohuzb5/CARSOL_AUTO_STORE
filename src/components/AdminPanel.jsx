@@ -796,6 +796,32 @@ export default function AdminPanel({
 
       {tab === "admins" && (
         <div className="admin-content" id="tAdmins">
+          <div className="membership-admin-banner">
+            <div>
+              <small>A’ZOLIK REKASI</small>
+              <h3>CARSOL Premium Club</h3>
+            </div>
+            <div className="membership-admin-prices">
+              <b className="rank-premium">
+                <span>Premium</span>
+                50 000 so‘m
+              </b>
+              <b className="rank-vip">
+                <span>VIP</span>
+                125 000 so‘m
+              </b>
+            </div>
+          </div>
+          <div className="membership-admin-benefits">
+            <div>
+              <strong>Premium</strong>
+              <span>5% chegirma · maxsus aksiya · navbatdan ustunlik</span>
+            </div>
+            <div>
+              <strong>VIP</strong>
+              <span>12% chegirma · VIP sovg‘alar · bepul yetkazib berish · shaxsiy maslahat</span>
+            </div>
+          </div>
           <div className="admin-manage-grid">
             <form
               className="admin-create-card"
