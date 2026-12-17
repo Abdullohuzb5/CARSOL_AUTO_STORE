@@ -1996,6 +1996,7 @@ export default function App() {
         onPromote={promoteUser}
         onRankChange={changeUserRank}
         settings={settings}
+        orders={orders}
       />
       <Modal
         id="productDetailM"

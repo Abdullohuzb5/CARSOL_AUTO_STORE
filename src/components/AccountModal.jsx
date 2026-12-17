@@ -22,6 +22,7 @@ export default function AccountModal({
   onRankChange,
   supabaseEnabled,
   settings,
+  orders = [],
 }) {
   const [mode, setMode] = useState("login");
   const [form, setForm] = useState(emptyForm);
@@ -85,6 +86,32 @@ export default function AccountModal({
     },
   ];
   const waPhone = String(settings?.wa || settings?.phone || "").replace(/\D/g, "");
+  const phoneDigits = String(currentUser?.phone || "").replace(/\D/g, "");
+  const accountOrders = currentUser
+    ? orders.filter((order) => {
+        const orderPhone = String(order.phone || "").replace(/\D/g, "");
+        const samePhone = phoneDigits && orderPhone && orderPhone === phoneDigits;
+        const sameName =
+          !samePhone &&
+          String(order.name || "").trim().toLowerCase() ===
+            String(currentUser.name || "").trim().toLowerCase();
+        return samePhone || sameName;
+      })
+    : [];
+  const recentOrders = [...accountOrders]
+    .sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0))
+    .slice(0, 3);
+  const activeOrders = accountOrders.filter(
+    (order) =>
+      !["Yetkazildi", "Bekor qilindi"].includes(order.status || "Yangi")
+  ).length;
+  const initials = String(currentUser?.name || "Mijoz")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
   const membershipLink = (rank) => {
     const text = encodeURIComponent(
       `Assalomu alaykum! CARSOL AUTO ${rank.name} a’zoligiga obuna bo‘lishni xohlayman. Hozirgi darajam: ${(
@@ -135,18 +162,61 @@ export default function AccountModal({
 
       {currentUser ? (
         <div className="f">
-          <div className="adm-it">
-            <div className="th">👤</div>
-            <div className="nm">
-              {currentUser.name}
-              <small>{currentUser.email}</small>
-              <small>{currentUser.phone}</small>
-              {currentUser.address && <small>{currentUser.address}</small>}
+          <section className="account-hero">
+            <div className="account-avatar" aria-hidden="true">
+              <span>{initials}</span>
+            </div>
+            <div className="account-identity">
+              <small>{currentUser.role === "admin" ? "Administrator" : "CARSOL Mijoz"} • Faol hisob</small>
+              <h3>{currentUser.name}</h3>
+              <div className="account-contact-line">
+                {currentUser.email && <span>{currentUser.email}</span>}
+                {currentUser.phone && <span>{currentUser.phone}</span>}
+              </div>
             </div>
             <b className={`member-rank rank-${currentUser.rank || "standard"}`}>
               {(currentUser.rank || "standard").toUpperCase()}
             </b>
+          </section>
+
+          <div className="account-stats">
+            <article>
+              <span>Buyurtmalar</span>
+              <strong>{accountOrders.length}</strong>
+            </article>
+            <article>
+              <span>Jarayondagi</span>
+              <strong>{activeOrders}</strong>
+            </article>
+            <article>
+              <span>A’zolik</span>
+              <strong>{(currentUser.rank || "standard").toUpperCase()}</strong>
+            </article>
           </div>
+
+          {recentOrders.length > 0 && (
+            <section className="account-orders">
+              <div className="account-section-heading">
+                <div>
+                  <small>OXIRGI HARAKATLAR</small>
+                  <h3>Buyurtmalar</h3>
+                </div>
+                <span>{accountOrders.length} ta</span>
+              </div>
+              <div className="account-order-list">
+                {recentOrders.map((order) => (
+                  <div className="account-order-row" key={order.id || order.no}>
+                    <div className="account-order-icon">C</div>
+                    <div className="account-order-info">
+                      <strong>{order.no}</strong>
+                      <small>{order.items?.length || 0} dona mahsulot</small>
+                    </div>
+                    <b>{order.status || "Yangi"}</b>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           <div className="membership-section">
             <div className="membership-heading">
               <div>
